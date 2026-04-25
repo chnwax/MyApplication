@@ -62,3 +62,8 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }
+
+// unitTestClasses was removed in AGP 7+; Android Studio may still invoke it
+tasks.register("unitTestClasses") {
+    dependsOn("compileDebugUnitTestSources")
+}
