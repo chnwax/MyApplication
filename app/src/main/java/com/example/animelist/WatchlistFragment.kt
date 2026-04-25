@@ -25,6 +25,7 @@ class WatchlistFragment : Fragment() {
     private var adapter: WatchlistAdapter? = null
     private var itemTouchHelper: ItemTouchHelper? = null
     private var activeDialog: androidx.appcompat.app.AlertDialog? = null
+    private var activeSheet: AnimeDetailBottomSheet? = null
 
     /** Cycling sort modes: MANUAL → SCORE_DESC → SCORE_ASC → ALPHA → back */
     private enum class SortMode { MANUAL, SCORE_DESC, SCORE_ASC, ALPHA }
@@ -45,7 +46,14 @@ class WatchlistFragment : Fragment() {
             onOrderChanged = { vm.reorderList(ListType.WATCHLIST, it) },
             onItemDeleted  = { item -> showDeleteConfirmation(item) },
             onSwipeDelete  = { item, _ -> showDeleteConfirmation(item) },
-            onItemClick    = { item -> AnimeDetailBottomSheet.newInstance(item).show(childFragmentManager, "detail") }
+            onItemClick    = { item ->
+                if (isAdded && !parentFragmentManager.isStateSaved &&
+                    childFragmentManager.findFragmentByTag("detail") == null) {
+                    val sheet = AnimeDetailBottomSheet.newInstance(item)
+                    activeSheet = sheet
+                    sheet.show(childFragmentManager, "detail")
+                }
+            }
         )
         adapter = watchlistAdapter
 
@@ -345,6 +353,8 @@ class WatchlistFragment : Fragment() {
     override fun onDestroyView() {
         activeDialog?.dismiss()
         activeDialog = null
+        activeSheet?.dismiss()
+        activeSheet = null
         binding.rvWatchlist.adapter = null
         itemTouchHelper?.attachToRecyclerView(null)
         itemTouchHelper = null
