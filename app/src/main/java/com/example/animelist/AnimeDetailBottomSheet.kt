@@ -67,7 +67,7 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
             val synopsis = synopsisDeferred.await()
             val sites    = sitesDeferred.await()
 
-            if (_binding == null) return@launch
+            if (_binding == null || !isAdded) return@launch
 
             binding.pbDetail.visibility = View.GONE
 
