@@ -16,7 +16,8 @@ import com.google.android.material.card.MaterialCardView
 class WatchlistAdapter(
     private val onOrderChanged: (List<AnimeItem>) -> Unit,
     private val onItemDeleted: (AnimeItem) -> Unit,
-    private val onSwipeDelete: ((AnimeItem, Int) -> Unit)? = null
+    private val onSwipeDelete: ((AnimeItem, Int) -> Unit)? = null,
+    private val onItemClick: (AnimeItem) -> Unit = {}
 ) : ListAdapter<AnimeItem, WatchlistAdapter.VH>(AnimeDiffCallback()), DragDropAdapter {
 
     private var touchHelper: ItemTouchHelper? = null
@@ -100,6 +101,7 @@ class WatchlistAdapter(
         holder.btnRename.visibility = View.GONE
 
         holder.btnDelete.setOnClickListener { onItemDeleted(item) }
+        holder.itemView.setOnClickListener { onItemClick(item) }
 
         // Drag handle — enabled only in MANUAL sort mode
         holder.dragHandle.visibility = if (dragEnabled) View.VISIBLE else View.INVISIBLE
