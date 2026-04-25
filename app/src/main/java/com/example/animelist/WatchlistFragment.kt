@@ -44,7 +44,8 @@ class WatchlistFragment : Fragment() {
         val watchlistAdapter = WatchlistAdapter(
             onOrderChanged = { vm.reorderList(ListType.WATCHLIST, it) },
             onItemDeleted  = { item -> showDeleteConfirmation(item) },
-            onSwipeDelete  = { item, _ -> showDeleteConfirmation(item) }
+            onSwipeDelete  = { item, _ -> showDeleteConfirmation(item) },
+            onItemClick    = { item -> AnimeDetailBottomSheet.newInstance(item).show(childFragmentManager, "detail") }
         )
         adapter = watchlistAdapter
 
