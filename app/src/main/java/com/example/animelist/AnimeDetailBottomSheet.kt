@@ -54,6 +54,7 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
         if (malId == null) {
             binding.tvDetailSynopsis.text = "Brak danych MAL"
             binding.tvDetailSynopsis.visibility = View.VISIBLE
+            binding.dividerSynopsisStreaming.visibility = View.GONE
             binding.tvDetailNoStreaming.visibility = View.VISIBLE
             return
         }

@@ -47,7 +47,9 @@ class WatchlistFragment : Fragment() {
             onItemDeleted  = { item -> showDeleteConfirmation(item) },
             onSwipeDelete  = { item, _ -> showDeleteConfirmation(item) },
             onItemClick    = { item ->
-                if (isAdded && !parentFragmentManager.isStateSaved &&
+                if (isAdded &&
+                    !parentFragmentManager.isStateSaved &&
+                    !childFragmentManager.isStateSaved &&
                     childFragmentManager.findFragmentByTag("detail") == null) {
                     val sheet = AnimeDetailBottomSheet.newInstance(item)
                     activeSheet = sheet
