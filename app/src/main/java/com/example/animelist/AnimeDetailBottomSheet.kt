@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.animelist.databinding.FragmentAnimeDetailBottomSheetBinding
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
@@ -62,8 +63,8 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
         binding.pbDetail.visibility = View.VISIBLE
 
         lifecycleScope.launch {
-            val synopsisDeferred = async { JikanService.fetchSynopsis(malId) }
-            val sitesDeferred    = async { JikanService.fetchStreamingSites(malId) }
+            val synopsisDeferred = async(Dispatchers.IO) { JikanService.fetchSynopsis(malId) }
+            val sitesDeferred    = async(Dispatchers.IO) { JikanService.fetchStreamingSites(malId) }
 
             val synopsis = synopsisDeferred.await()
             val sites    = sitesDeferred.await()
