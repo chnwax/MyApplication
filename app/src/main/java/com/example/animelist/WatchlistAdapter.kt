@@ -101,7 +101,10 @@ class WatchlistAdapter(
         holder.btnRename.visibility = View.GONE
 
         holder.btnDelete.setOnClickListener { onItemDeleted(item) }
-        holder.itemView.setOnClickListener { onItemClick(item) }
+        holder.itemView.setOnClickListener {
+            val pos = holder.bindingAdapterPosition
+            if (pos != RecyclerView.NO_POSITION) onItemClick(getItem(pos))
+        }
 
         // Drag handle — enabled only in MANUAL sort mode
         holder.dragHandle.visibility = if (dragEnabled) View.VISIBLE else View.INVISIBLE
