@@ -17,7 +17,7 @@
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="12dp"
             android:layout_marginBottom="16dp"
-            android:background="@color/stroke_subtle" />
+            android:background="@color/drag_handle" />
 
         <!-- Title + score row -->
         <LinearLayout
@@ -94,6 +94,7 @@
 
         <!-- Divider -->
         <View
+            android:id="@+id/dividerSynopsisStreaming"
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginBottom="12dp"
@@ -128,6 +129,7 @@
             android:layout_height="wrap_content"
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
+            android:text="Brak informacji o streamingu"
             android:textSize="14sp"
             android:textColor="@color/text_secondary"
             android:visibility="gone" />
