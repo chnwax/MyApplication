@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_tierlist"
+        android:icon="@android:drawable/star_on"
+        android:title="Ogólna" />
+    <item
+        android:id="@+id/nav_romance"
+        android:icon="@android:drawable/btn_star_big_on"
+        android:title="Romans" />
+    <item
+        android:id="@+id/nav_watchlist"
+        android:icon="@android:drawable/ic_menu_view"
+        android:title="Watchlist" />
+</menu>

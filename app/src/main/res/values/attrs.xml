@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Niestandardowe atrybuty motywu — tła i szkło.
+         Użyj ?attr/colorBgDeep zamiast @color/bg_deep wszędzie w layoutach,
+         żeby każdy motyw mógł mieć własne odcienie tła. -->
+    <attr name="colorBgDeep"        format="color"/>
+    <attr name="colorBgSurface"     format="color"/>
+    <attr name="colorBgCard"        format="color"/>
+    <attr name="colorBgCardElevated" format="color"/>
+    <attr name="colorGlassCard"     format="color"/>
+    <attr name="colorGlassStroke"   format="color"/>
+</resources>

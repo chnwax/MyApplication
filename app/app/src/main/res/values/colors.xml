@@ -1,0 +1,299 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  WARM STONE DARK — Soft Muted Palette                             -->
+    <!--  Redesign: calm, low-contrast, premium aesthetic                  -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+    <!-- Backgrounds -->
+    <color name="bg_deep">#161412</color>
+    <color name="bg_surface">#1E1C19</color>
+    <color name="bg_card">#272420</color>
+    <color name="bg_card_elevated">#32302C</color>
+
+    <!-- Primary — Warm Latte / Parchment Gold -->
+    <color name="col_prim">#BFA070</color>
+    <color name="col_prim_dim">#7A6244</color>
+    <color name="col_prim_glow">#30BFA070</color>
+
+    <!-- Secondary — Muted Sage Green -->
+    <color name="col_sec">#8AB5A2</color>
+    <color name="col_sec_dim">#4E7E6D</color>
+    <color name="col_sec_glow">#308AB5A2</color>
+
+    <!-- Tertiary — Dusty Lavender -->
+    <color name="col_tert">#AA9CBB</color>
+    <color name="col_tert_dim">#6E608A</color>
+    <color name="col_tert_glow">#30AA9CBB</color>
+
+    <!-- Romance — Dusty Rose -->
+    <color name="col_romance">#ffb7c5</color>
+    <color name="col_romance_dim">#e8829a</color>
+    <color name="col_romance_light">#ffd8e0</color>
+    <color name="col_romance_soft">#fff5f7</color>
+    <!-- Romance page backgrounds — dark pink tints -->
+    <color name="bg_romance_deep">#160C10</color>
+    <color name="bg_romance_surface">#1E1218</color>
+    <color name="bg_romance_card">#2A1820</color>
+    <color name="glass_romance_card">#9C2A1820</color>
+    <color name="glass_romance_stroke">#40ffb7c5</color>
+
+    <!-- Semantic -->
+    <color name="col_delete">#B37474</color>
+    <color name="col_delete_bg">#18B37474</color>
+
+    <!-- Text -->
+    <color name="text_primary">#E3DAD0</color>
+    <color name="text_secondary">#877E74</color>
+    <color name="text_hint">#4D4944</color>
+
+    <!-- Strokes -->
+    <color name="stroke_subtle">#2D2A26</color>
+    <color name="stroke_prim">#30BFA070</color>
+    <color name="stroke_sec">#308AB5A2</color>
+
+    <!-- Aliases for Material3 -->
+    <color name="primary">@color/col_prim</color>
+    <color name="on_primary">#1A1108</color>
+    <color name="primary_container">@color/col_prim_dim</color>
+    <color name="on_primary_container">@color/text_primary</color>
+    <color name="secondary">@color/col_sec</color>
+    <color name="on_secondary">#0A1A14</color>
+    <color name="secondary_container">@color/col_sec_dim</color>
+    <color name="on_secondary_container">@color/text_primary</color>
+    <color name="background">@color/bg_deep</color>
+    <color name="on_background">@color/text_primary</color>
+    <color name="surface">@color/bg_surface</color>
+    <color name="on_surface">@color/text_primary</color>
+    <color name="surface_variant">@color/bg_card</color>
+    <color name="on_surface_variant">@color/text_secondary</color>
+    <color name="outline">@color/stroke_subtle</color>
+    <color name="error">@color/col_delete</color>
+    <color name="on_error">@color/text_primary</color>
+
+    <!-- Tier / section specific -->
+    <color name="tier_general">@color/col_prim</color>
+    <color name="tier_romance">@color/col_romance</color>
+    <color name="watchlist_accent">@color/col_sec</color>
+    <color name="drag_handle">#3A3630</color>
+
+    <!-- Glass -->
+    <color name="glass_card_bg">#A8272420</color>
+    <color name="glass_stroke">#12E3DAD0</color>
+
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- Legacy Neon Colors (required by existing drawables/layouts) -->
+    <color name="neon_pink">#C4A7E7</color>
+    <color name="neon_pink_dim">#7F5CB8</color>
+    <color name="neon_cyan">#91D7E3</color>
+    <color name="neon_cyan_dim">#499BA8</color>
+    <color name="neon_gold">#F4A261</color>
+    <color name="neon_gold_dim">#C8703A</color>
+    <color name="neon_green">#A6DA95</color>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  11 SOFT MUTED THEMES — inspired by tools.rmv.fyi/palette         -->
+    <!--  All themes use low saturation, warm or cool muted tones          -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+    <!-- 1. Warm Stone (default) — latte parchment on warm charcoal -->
+    <!-- (uses base colors above) -->
+
+    <!-- 2. Cool Slate — muted steel blue on cool charcoal -->
+    <color name="th_slate_deep">#121518</color>
+    <color name="th_slate_surface">#1A1E22</color>
+    <color name="th_slate_card">#242830</color>
+    <color name="th_slate_card_el">#2E333C</color>
+    <color name="th_slate_glass">#A8242830</color>
+    <color name="th_slate_primary">#88A8C8</color>
+    <color name="th_slate_primary_dim">#506A88</color>
+    <color name="th_slate_secondary">#7ABCAC</color>
+    <color name="th_slate_tertiary">#A8A8C4</color>
+    <color name="th_slate_stroke">#2588A8C8</color>
+    <color name="th_slate_outline">#2E333C</color>
+
+    <!-- 3. Nordic Frost — softened arctic ice palette -->
+    <color name="th_frost_deep">#141A1C</color>
+    <color name="th_frost_surface">#1C2428</color>
+    <color name="th_frost_card">#262E34</color>
+    <color name="th_frost_card_el">#303840</color>
+    <color name="th_frost_glass">#A8262E34</color>
+    <color name="th_frost_primary">#80B8CC</color>
+    <color name="th_frost_primary_dim">#487888</color>
+    <color name="th_frost_secondary">#90B090</color>
+    <color name="th_frost_tertiary">#A4A8BC</color>
+    <color name="th_frost_stroke">#2580B8CC</color>
+    <color name="th_frost_outline">#303840</color>
+
+    <!-- 4. Sage & Amber — deep forest greens and warm ochre -->
+    <color name="th_sage_deep">#121510</color>
+    <color name="th_sage_surface">#1A1E18</color>
+    <color name="th_sage_card">#242820</color>
+    <color name="th_sage_card_el">#2E322A</color>
+    <color name="th_sage_glass">#A8242820</color>
+    <color name="th_sage_primary">#A8B870</color>
+    <color name="th_sage_primary_dim">#687840</color>
+    <color name="th_sage_secondary">#C8A458</color>
+    <color name="th_sage_tertiary">#88B4A4</color>
+    <color name="th_sage_stroke">#25A8B870</color>
+    <color name="th_sage_outline">#2E322A</color>
+
+    <!-- 5. Deep Amethyst — soft muted violet on warm near-black -->
+    <color name="th_amethyst_deep">#12101A</color>
+    <color name="th_amethyst_surface">#1A1824</color>
+    <color name="th_amethyst_card">#242030</color>
+    <color name="th_amethyst_card_el">#2E2A3C</color>
+    <color name="th_amethyst_glass">#A8242030</color>
+    <color name="th_amethyst_primary">#9C88C4</color>
+    <color name="th_amethyst_primary_dim">#605080</color>
+    <color name="th_amethyst_secondary">#88B4BC</color>
+    <color name="th_amethyst_tertiary">#C4A0B0</color>
+    <color name="th_amethyst_stroke">#259C88C4</color>
+    <color name="th_amethyst_outline">#2E2A3C</color>
+
+    <!-- 6. Sea Mist — muted seafoam and dusty aqua -->
+    <color name="th_mist_deep">#101618</color>
+    <color name="th_mist_surface">#181E20</color>
+    <color name="th_mist_card">#20282C</color>
+    <color name="th_mist_card_el">#2A3438</color>
+    <color name="th_mist_glass">#A820282C</color>
+    <color name="th_mist_primary">#70BCA8</color>
+    <color name="th_mist_primary_dim">#3E7864</color>
+    <color name="th_mist_secondary">#8898BC</color>
+    <color name="th_mist_tertiary">#A8C4B0</color>
+    <color name="th_mist_stroke">#2570BCA8</color>
+    <color name="th_mist_outline">#2A3438</color>
+
+    <!-- 7. Crimson Dusk — warm dark with muted rust and ochre -->
+    <color name="th_dusk_deep">#180E0E</color>
+    <color name="th_dusk_surface">#201414</color>
+    <color name="th_dusk_card">#2C1C1C</color>
+    <color name="th_dusk_card_el">#382424</color>
+    <color name="th_dusk_glass">#A82C1C1C</color>
+    <color name="th_dusk_primary">#B87A70</color>
+    <color name="th_dusk_primary_dim">#784840</color>
+    <color name="th_dusk_secondary">#A89060</color>
+    <color name="th_dusk_tertiary">#C4A8A8</color>
+    <color name="th_dusk_stroke">#25B87A70</color>
+    <color name="th_dusk_outline">#382424</color>
+
+    <!-- 8. Dusk Rose — mauve and soft dusty pinks -->
+    <color name="th_rose_deep">#1A1014</color>
+    <color name="th_rose_surface">#22181E</color>
+    <color name="th_rose_card">#2E2028</color>
+    <color name="th_rose_card_el">#3A2A34</color>
+    <color name="th_rose_glass">#A82E2028</color>
+    <color name="th_rose_primary">#C490A8</color>
+    <color name="th_rose_primary_dim">#80586C</color>
+    <color name="th_rose_secondary">#9090C4</color>
+    <color name="th_rose_tertiary">#C4B090</color>
+    <color name="th_rose_stroke">#25C490A8</color>
+    <color name="th_rose_outline">#3A2A34</color>
+
+    <!-- 9. Burnt Gold — warm ochre and amber on near-black -->
+    <color name="th_gold_deep">#181410</color>
+    <color name="th_gold_surface">#201A14</color>
+    <color name="th_gold_card">#2C241C</color>
+    <color name="th_gold_card_el">#382E24</color>
+    <color name="th_gold_glass">#A82C241C</color>
+    <color name="th_gold_primary">#C8A040</color>
+    <color name="th_gold_primary_dim">#846420</color>
+    <color name="th_gold_secondary">#B06860</color>
+    <color name="th_gold_tertiary">#D0C090</color>
+    <color name="th_gold_stroke">#25C8A040</color>
+    <color name="th_gold_outline">#382E24</color>
+
+    <!-- 10. Cloud Gray — soft warm gray with muted cream -->
+    <color name="th_cloud_deep">#141414</color>
+    <color name="th_cloud_surface">#1C1C1C</color>
+    <color name="th_cloud_card">#282828</color>
+    <color name="th_cloud_card_el">#343434</color>
+    <color name="th_cloud_glass">#A8282828</color>
+    <color name="th_cloud_primary">#D4C888</color>
+    <color name="th_cloud_primary_dim">#887E48</color>
+    <color name="th_cloud_secondary">#A8B4BC</color>
+    <color name="th_cloud_tertiary">#D0C0A8</color>
+    <color name="th_cloud_stroke">#25D4C888</color>
+    <color name="th_cloud_outline">#343434</color>
+
+    <!-- 11. Soft Crystal — muted periwinkle and pale lavender -->
+    <color name="th_crystal_deep">#12101C</color>
+    <color name="th_crystal_surface">#1A1826</color>
+    <color name="th_crystal_card">#242032</color>
+    <color name="th_crystal_card_el">#2E2A3E</color>
+    <color name="th_crystal_glass">#A8242032</color>
+    <color name="th_crystal_primary">#A890C0</color>
+    <color name="th_crystal_primary_dim">#6A587C</color>
+    <color name="th_crystal_secondary">#88B0A8</color>
+    <color name="th_crystal_tertiary">#C0B0D4</color>
+    <color name="th_crystal_stroke">#25A890C0</color>
+    <color name="th_crystal_outline">#2E2A3E</color>
+
+    <!-- 12. Abyss — electric deep blue -->
+    <color name="th_abyss_deep">#080E1A</color>
+    <color name="th_abyss_surface">#0D1629</color>
+    <color name="th_abyss_card">#132038</color>
+    <color name="th_abyss_card_el">#1A2D4E</color>
+    <color name="th_abyss_glass">#9C132038</color>
+    <color name="th_abyss_primary">#00D4FF</color>
+    <color name="th_abyss_primary_dim">#0099BB</color>
+    <color name="th_abyss_secondary">#7B68EE</color>
+    <color name="th_abyss_tertiary">#00FFB3</color>
+    <color name="th_abyss_stroke">#4000D4FF</color>
+    <color name="th_abyss_outline">#1A2D4E</color>
+
+    <!-- 13. Synthwave — neon 80s pink/purple -->
+    <color name="th_synth_deep">#0D0013</color>
+    <color name="th_synth_surface">#18001F</color>
+    <color name="th_synth_card">#24002E</color>
+    <color name="th_synth_card_el">#30003C</color>
+    <color name="th_synth_glass">#9C24002E</color>
+    <color name="th_synth_primary">#FF0080</color>
+    <color name="th_synth_primary_dim">#BB0060</color>
+    <color name="th_synth_secondary">#BF00FF</color>
+    <color name="th_synth_tertiary">#FFE600</color>
+    <color name="th_synth_stroke">#40FF0080</color>
+    <color name="th_synth_outline">#30003C</color>
+
+    <!-- 14. Tokyo Night — VS Code–inspired indigo -->
+    <color name="th_tokyo_deep">#1A1B26</color>
+    <color name="th_tokyo_surface">#24283B</color>
+    <color name="th_tokyo_card">#2F3551</color>
+    <color name="th_tokyo_card_el">#3B4166</color>
+    <color name="th_tokyo_glass">#9C2F3551</color>
+    <color name="th_tokyo_primary">#7AA2F7</color>
+    <color name="th_tokyo_primary_dim">#3D59A1</color>
+    <color name="th_tokyo_secondary">#BB9AF7</color>
+    <color name="th_tokyo_tertiary">#E0AF68</color>
+    <color name="th_tokyo_stroke">#507AA2F7</color>
+    <color name="th_tokyo_outline">#3B4166</color>
+
+    <!-- 15. Crimson — deep dark red -->
+    <color name="th_crimson_deep">#120404</color>
+    <color name="th_crimson_surface">#1E0808</color>
+    <color name="th_crimson_card">#2C0E0E</color>
+    <color name="th_crimson_card_el">#3A1414</color>
+    <color name="th_crimson_glass">#9C2C0E0E</color>
+    <color name="th_crimson_primary">#FF4444</color>
+    <color name="th_crimson_primary_dim">#BB2222</color>
+    <color name="th_crimson_secondary">#FF8C69</color>
+    <color name="th_crimson_tertiary">#FFD700</color>
+    <color name="th_crimson_stroke">#40FF4444</color>
+    <color name="th_crimson_outline">#3A1414</color>
+
+    <!-- 16. Jade — deep teal/jade green -->
+    <color name="th_jade_deep">#041210</color>
+    <color name="th_jade_surface">#091E1A</color>
+    <color name="th_jade_card">#0F2A25</color>
+    <color name="th_jade_card_el">#163830</color>
+    <color name="th_jade_glass">#9C0F2A25</color>
+    <color name="th_jade_primary">#00D4A0</color>
+    <color name="th_jade_primary_dim">#009970</color>
+    <color name="th_jade_secondary">#50E3C2</color>
+    <color name="th_jade_tertiary">#F5A623</color>
+    <color name="th_jade_stroke">#4000D4A0</color>
+    <color name="th_jade_outline">#163830</color>
+
+</resources>

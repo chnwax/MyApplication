@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/colorBgDeep">
+
+    <!-- Ambient accent wash for depth -->
+    <View
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/bg_app_ambient"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/viewPager"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- Floating pill nav -->
+    <LinearLayout
+        android:id="@+id/tabIndicatorBar"
+        android:layout_width="wrap_content"
+        android:layout_height="58dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_bottom_nav"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:elevation="10dp"
+        android:layout_marginBottom="22dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <!-- Tab: General -->
+        <LinearLayout
+            android:id="@+id/tabGeneral"
+            android:layout_width="70dp"
+            android:layout_height="44dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:id="@+id/dotGeneral"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_tab_general"
+                android:contentDescription="@null"
+                app:tint="?attr/colorPrimary" />
+
+            <View
+                android:id="@+id/barGeneral"
+                android:layout_width="22dp"
+                android:layout_height="3dp"
+                android:background="?attr/colorPrimary"
+                android:layout_marginTop="5dp"
+                android:alpha="0.9" />
+        </LinearLayout>
+
+        <!-- Tab: Romance -->
+        <LinearLayout
+            android:id="@+id/tabRomance"
+            android:layout_width="70dp"
+            android:layout_height="44dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:id="@+id/dotRomance"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_tab_romance"
+                android:contentDescription="@null"
+                app:tint="?attr/colorPrimary"
+                android:alpha="0.3" />
+
+            <View
+                android:id="@+id/barRomance"
+                android:layout_width="22dp"
+                android:layout_height="3dp"
+                android:background="?attr/colorPrimary"
+                android:layout_marginTop="5dp"
+                android:alpha="0.0" />
+        </LinearLayout>
+
+        <!-- Tab: Watchlist -->
+        <LinearLayout
+            android:id="@+id/tabWatchlist"
+            android:layout_width="70dp"
+            android:layout_height="44dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:id="@+id/dotWatchlist"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_tab_watchlist"
+                android:contentDescription="@null"
+                app:tint="?attr/colorPrimary"
+                android:alpha="0.3" />
+
+            <View
+                android:id="@+id/barWatchlist"
+                android:layout_width="22dp"
+                android:layout_height="3dp"
+                android:background="?attr/colorPrimary"
+                android:layout_marginTop="5dp"
+                android:alpha="0.0" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- Scroll-to-top floating button — same height/position as nav pill -->
+    <ImageView
+        android:id="@+id/btnScrollTop"
+        android:layout_width="58dp"
+        android:layout_height="58dp"
+        android:src="@drawable/ic_nav_down"
+        android:scaleY="-1"
+        android:padding="17dp"
+        android:background="@drawable/bg_bottom_nav"
+        android:elevation="10dp"
+        android:contentDescription="Wróć na górę"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="invisible"
+        android:layout_marginBottom="22dp"
+        android:layout_marginStart="10dp"
+        app:tint="@color/text_secondary"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toEndOf="@id/tabIndicatorBar" />
+
+    <!-- Hidden views for binding compat -->
+    <LinearLayout android:id="@+id/tabGeneralHidden"  android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"/>
+    <TextView android:id="@+id/labelGeneral"   android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"/>
+    <TextView android:id="@+id/labelRomance"   android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"/>
+    <TextView android:id="@+id/labelWatchlist" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"/>
+
+    <!-- Settings overlay -->
+    <FrameLayout
+        android:id="@+id/settingsContainer"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- Settings gear (kept hidden for binding compat — now opened from header) -->
+    <ImageView
+        android:id="@+id/btnSettings"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

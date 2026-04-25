@@ -1,0 +1,492 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  BASE THEME — Warm Stone Dark                                      -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <style name="Theme.AnimeApp" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/col_prim</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+        <item name="colorPrimaryContainer">@color/col_prim_dim</item>
+        <item name="colorOnPrimaryContainer">@color/text_primary</item>
+        <item name="colorSecondary">@color/col_sec</item>
+        <item name="colorOnSecondary">@color/on_secondary</item>
+        <item name="colorSecondaryContainer">@color/col_sec_dim</item>
+        <item name="colorOnSecondaryContainer">@color/text_primary</item>
+        <item name="colorTertiary">@color/col_tert</item>
+        <item name="colorOnTertiary">#100A14</item>
+        <item name="colorError">@color/col_delete</item>
+        <item name="colorOnError">@color/text_primary</item>
+        <item name="android:windowBackground">@color/bg_deep</item>
+        <item name="colorSurface">@color/bg_surface</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorSurfaceVariant">@color/bg_card</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorOutline">@color/stroke_subtle</item>
+        <item name="colorOutlineVariant">@color/stroke_subtle</item>
+        <item name="android:statusBarColor">@color/bg_deep</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">@color/bg_surface</item>
+        <!-- Custom attrs -->
+        <item name="colorBgDeep">@color/bg_deep</item>
+        <item name="colorBgSurface">@color/bg_surface</item>
+        <item name="colorBgCard">@color/bg_card</item>
+        <item name="colorBgCardElevated">@color/bg_card_elevated</item>
+        <item name="colorGlassCard">@color/glass_card_bg</item>
+        <item name="colorGlassStroke">@color/glass_stroke</item>
+        <!-- Typography -->
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.AnimeApp.Title</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.AnimeApp.Label</item>
+        <item name="materialCardViewStyle">@style/CardStyle.AnimeApp</item>
+        <!-- Dialog button styles applied at theme level — avoids ThemeOverlay isMaterial3Theme issue -->
+        <item name="buttonBarPositiveButtonStyle">@style/PositiveButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/NegativeButton</item>
+    </style>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  11 SOFT MUTED THEMES                                              -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+    <!-- 1. Warm Stone (default) -->
+    <style name="Theme.AnimeApp.WarmStone" parent="Theme.AnimeApp"/>
+
+    <!-- 2. Cool Slate -->
+    <style name="Theme.AnimeApp.CoolSlate" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_slate_primary</item>
+        <item name="colorPrimaryContainer">@color/th_slate_primary_dim</item>
+        <item name="colorSecondary">@color/th_slate_secondary</item>
+        <item name="colorTertiary">@color/th_slate_tertiary</item>
+        <item name="colorOutline">@color/th_slate_outline</item>
+        <item name="android:windowBackground">@color/th_slate_deep</item>
+        <item name="colorSurface">@color/th_slate_surface</item>
+        <item name="colorSurfaceVariant">@color/th_slate_card</item>
+        <item name="android:statusBarColor">@color/th_slate_deep</item>
+        <item name="android:navigationBarColor">@color/th_slate_surface</item>
+        <item name="colorBgDeep">@color/th_slate_deep</item>
+        <item name="colorBgSurface">@color/th_slate_surface</item>
+        <item name="colorBgCard">@color/th_slate_card</item>
+        <item name="colorBgCardElevated">@color/th_slate_card_el</item>
+        <item name="colorGlassCard">@color/th_slate_glass</item>
+        <item name="colorGlassStroke">@color/th_slate_stroke</item>
+    </style>
+
+    <!-- 3. Nordic Frost -->
+    <style name="Theme.AnimeApp.NordicFrost" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_frost_primary</item>
+        <item name="colorPrimaryContainer">@color/th_frost_primary_dim</item>
+        <item name="colorSecondary">@color/th_frost_secondary</item>
+        <item name="colorTertiary">@color/th_frost_tertiary</item>
+        <item name="colorOutline">@color/th_frost_outline</item>
+        <item name="android:windowBackground">@color/th_frost_deep</item>
+        <item name="colorSurface">@color/th_frost_surface</item>
+        <item name="colorSurfaceVariant">@color/th_frost_card</item>
+        <item name="android:statusBarColor">@color/th_frost_deep</item>
+        <item name="android:navigationBarColor">@color/th_frost_surface</item>
+        <item name="colorBgDeep">@color/th_frost_deep</item>
+        <item name="colorBgSurface">@color/th_frost_surface</item>
+        <item name="colorBgCard">@color/th_frost_card</item>
+        <item name="colorBgCardElevated">@color/th_frost_card_el</item>
+        <item name="colorGlassCard">@color/th_frost_glass</item>
+        <item name="colorGlassStroke">@color/th_frost_stroke</item>
+    </style>
+
+    <!-- 4. Sage & Amber -->
+    <style name="Theme.AnimeApp.SageAmber" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_sage_primary</item>
+        <item name="colorPrimaryContainer">@color/th_sage_primary_dim</item>
+        <item name="colorSecondary">@color/th_sage_secondary</item>
+        <item name="colorTertiary">@color/th_sage_tertiary</item>
+        <item name="colorOutline">@color/th_sage_outline</item>
+        <item name="android:windowBackground">@color/th_sage_deep</item>
+        <item name="colorSurface">@color/th_sage_surface</item>
+        <item name="colorSurfaceVariant">@color/th_sage_card</item>
+        <item name="android:statusBarColor">@color/th_sage_deep</item>
+        <item name="android:navigationBarColor">@color/th_sage_surface</item>
+        <item name="colorBgDeep">@color/th_sage_deep</item>
+        <item name="colorBgSurface">@color/th_sage_surface</item>
+        <item name="colorBgCard">@color/th_sage_card</item>
+        <item name="colorBgCardElevated">@color/th_sage_card_el</item>
+        <item name="colorGlassCard">@color/th_sage_glass</item>
+        <item name="colorGlassStroke">@color/th_sage_stroke</item>
+    </style>
+
+    <!-- 5. Deep Amethyst -->
+    <style name="Theme.AnimeApp.DeepAmethyst" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_amethyst_primary</item>
+        <item name="colorPrimaryContainer">@color/th_amethyst_primary_dim</item>
+        <item name="colorSecondary">@color/th_amethyst_secondary</item>
+        <item name="colorTertiary">@color/th_amethyst_tertiary</item>
+        <item name="colorOutline">@color/th_amethyst_outline</item>
+        <item name="android:windowBackground">@color/th_amethyst_deep</item>
+        <item name="colorSurface">@color/th_amethyst_surface</item>
+        <item name="colorSurfaceVariant">@color/th_amethyst_card</item>
+        <item name="android:statusBarColor">@color/th_amethyst_deep</item>
+        <item name="android:navigationBarColor">@color/th_amethyst_surface</item>
+        <item name="colorBgDeep">@color/th_amethyst_deep</item>
+        <item name="colorBgSurface">@color/th_amethyst_surface</item>
+        <item name="colorBgCard">@color/th_amethyst_card</item>
+        <item name="colorBgCardElevated">@color/th_amethyst_card_el</item>
+        <item name="colorGlassCard">@color/th_amethyst_glass</item>
+        <item name="colorGlassStroke">@color/th_amethyst_stroke</item>
+    </style>
+
+    <!-- 6. Sea Mist -->
+    <style name="Theme.AnimeApp.SeaMist" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_mist_primary</item>
+        <item name="colorPrimaryContainer">@color/th_mist_primary_dim</item>
+        <item name="colorSecondary">@color/th_mist_secondary</item>
+        <item name="colorTertiary">@color/th_mist_tertiary</item>
+        <item name="colorOutline">@color/th_mist_outline</item>
+        <item name="android:windowBackground">@color/th_mist_deep</item>
+        <item name="colorSurface">@color/th_mist_surface</item>
+        <item name="colorSurfaceVariant">@color/th_mist_card</item>
+        <item name="android:statusBarColor">@color/th_mist_deep</item>
+        <item name="android:navigationBarColor">@color/th_mist_surface</item>
+        <item name="colorBgDeep">@color/th_mist_deep</item>
+        <item name="colorBgSurface">@color/th_mist_surface</item>
+        <item name="colorBgCard">@color/th_mist_card</item>
+        <item name="colorBgCardElevated">@color/th_mist_card_el</item>
+        <item name="colorGlassCard">@color/th_mist_glass</item>
+        <item name="colorGlassStroke">@color/th_mist_stroke</item>
+    </style>
+
+    <!-- 7. Crimson Dusk -->
+    <style name="Theme.AnimeApp.CrimsonDusk" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_dusk_primary</item>
+        <item name="colorPrimaryContainer">@color/th_dusk_primary_dim</item>
+        <item name="colorSecondary">@color/th_dusk_secondary</item>
+        <item name="colorTertiary">@color/th_dusk_tertiary</item>
+        <item name="colorOutline">@color/th_dusk_outline</item>
+        <item name="android:windowBackground">@color/th_dusk_deep</item>
+        <item name="colorSurface">@color/th_dusk_surface</item>
+        <item name="colorSurfaceVariant">@color/th_dusk_card</item>
+        <item name="android:statusBarColor">@color/th_dusk_deep</item>
+        <item name="android:navigationBarColor">@color/th_dusk_surface</item>
+        <item name="colorBgDeep">@color/th_dusk_deep</item>
+        <item name="colorBgSurface">@color/th_dusk_surface</item>
+        <item name="colorBgCard">@color/th_dusk_card</item>
+        <item name="colorBgCardElevated">@color/th_dusk_card_el</item>
+        <item name="colorGlassCard">@color/th_dusk_glass</item>
+        <item name="colorGlassStroke">@color/th_dusk_stroke</item>
+    </style>
+
+    <!-- 8. Dusk Rose -->
+    <style name="Theme.AnimeApp.DuskRose" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_rose_primary</item>
+        <item name="colorPrimaryContainer">@color/th_rose_primary_dim</item>
+        <item name="colorSecondary">@color/th_rose_secondary</item>
+        <item name="colorTertiary">@color/th_rose_tertiary</item>
+        <item name="colorOutline">@color/th_rose_outline</item>
+        <item name="android:windowBackground">@color/th_rose_deep</item>
+        <item name="colorSurface">@color/th_rose_surface</item>
+        <item name="colorSurfaceVariant">@color/th_rose_card</item>
+        <item name="android:statusBarColor">@color/th_rose_deep</item>
+        <item name="android:navigationBarColor">@color/th_rose_surface</item>
+        <item name="colorBgDeep">@color/th_rose_deep</item>
+        <item name="colorBgSurface">@color/th_rose_surface</item>
+        <item name="colorBgCard">@color/th_rose_card</item>
+        <item name="colorBgCardElevated">@color/th_rose_card_el</item>
+        <item name="colorGlassCard">@color/th_rose_glass</item>
+        <item name="colorGlassStroke">@color/th_rose_stroke</item>
+    </style>
+
+    <!-- 9. Burnt Gold -->
+    <style name="Theme.AnimeApp.BurntGold" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_gold_primary</item>
+        <item name="colorPrimaryContainer">@color/th_gold_primary_dim</item>
+        <item name="colorSecondary">@color/th_gold_secondary</item>
+        <item name="colorTertiary">@color/th_gold_tertiary</item>
+        <item name="colorOutline">@color/th_gold_outline</item>
+        <item name="android:windowBackground">@color/th_gold_deep</item>
+        <item name="colorSurface">@color/th_gold_surface</item>
+        <item name="colorSurfaceVariant">@color/th_gold_card</item>
+        <item name="android:statusBarColor">@color/th_gold_deep</item>
+        <item name="android:navigationBarColor">@color/th_gold_surface</item>
+        <item name="colorBgDeep">@color/th_gold_deep</item>
+        <item name="colorBgSurface">@color/th_gold_surface</item>
+        <item name="colorBgCard">@color/th_gold_card</item>
+        <item name="colorBgCardElevated">@color/th_gold_card_el</item>
+        <item name="colorGlassCard">@color/th_gold_glass</item>
+        <item name="colorGlassStroke">@color/th_gold_stroke</item>
+    </style>
+
+    <!-- 10. Cloud Gray -->
+    <style name="Theme.AnimeApp.CloudGray" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_cloud_primary</item>
+        <item name="colorPrimaryContainer">@color/th_cloud_primary_dim</item>
+        <item name="colorSecondary">@color/th_cloud_secondary</item>
+        <item name="colorTertiary">@color/th_cloud_tertiary</item>
+        <item name="colorOutline">@color/th_cloud_outline</item>
+        <item name="android:windowBackground">@color/th_cloud_deep</item>
+        <item name="colorSurface">@color/th_cloud_surface</item>
+        <item name="colorSurfaceVariant">@color/th_cloud_card</item>
+        <item name="android:statusBarColor">@color/th_cloud_deep</item>
+        <item name="android:navigationBarColor">@color/th_cloud_surface</item>
+        <item name="colorBgDeep">@color/th_cloud_deep</item>
+        <item name="colorBgSurface">@color/th_cloud_surface</item>
+        <item name="colorBgCard">@color/th_cloud_card</item>
+        <item name="colorBgCardElevated">@color/th_cloud_card_el</item>
+        <item name="colorGlassCard">@color/th_cloud_glass</item>
+        <item name="colorGlassStroke">@color/th_cloud_stroke</item>
+    </style>
+
+    <!-- 11. Soft Crystal -->
+    <style name="Theme.AnimeApp.SoftCrystal" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_crystal_primary</item>
+        <item name="colorPrimaryContainer">@color/th_crystal_primary_dim</item>
+        <item name="colorSecondary">@color/th_crystal_secondary</item>
+        <item name="colorTertiary">@color/th_crystal_tertiary</item>
+        <item name="colorOutline">@color/th_crystal_outline</item>
+        <item name="android:windowBackground">@color/th_crystal_deep</item>
+        <item name="colorSurface">@color/th_crystal_surface</item>
+        <item name="colorSurfaceVariant">@color/th_crystal_card</item>
+        <item name="android:statusBarColor">@color/th_crystal_deep</item>
+        <item name="android:navigationBarColor">@color/th_crystal_surface</item>
+        <item name="colorBgDeep">@color/th_crystal_deep</item>
+        <item name="colorBgSurface">@color/th_crystal_surface</item>
+        <item name="colorBgCard">@color/th_crystal_card</item>
+        <item name="colorBgCardElevated">@color/th_crystal_card_el</item>
+        <item name="colorGlassCard">@color/th_crystal_glass</item>
+        <item name="colorGlassStroke">@color/th_crystal_stroke</item>
+    </style>
+
+    <!-- 12. Abyss — electric deep blue -->
+    <style name="Theme.AnimeApp.Abyss" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_abyss_primary</item>
+        <item name="colorPrimaryContainer">@color/th_abyss_primary_dim</item>
+        <item name="colorSecondary">@color/th_abyss_secondary</item>
+        <item name="colorTertiary">@color/th_abyss_tertiary</item>
+        <item name="colorOutline">@color/th_abyss_outline</item>
+        <item name="android:windowBackground">@color/th_abyss_deep</item>
+        <item name="colorSurface">@color/th_abyss_surface</item>
+        <item name="colorSurfaceVariant">@color/th_abyss_card</item>
+        <item name="android:statusBarColor">@color/th_abyss_deep</item>
+        <item name="android:navigationBarColor">@color/th_abyss_surface</item>
+        <item name="colorBgDeep">@color/th_abyss_deep</item>
+        <item name="colorBgSurface">@color/th_abyss_surface</item>
+        <item name="colorBgCard">@color/th_abyss_card</item>
+        <item name="colorBgCardElevated">@color/th_abyss_card_el</item>
+        <item name="colorGlassCard">@color/th_abyss_glass</item>
+        <item name="colorGlassStroke">@color/th_abyss_stroke</item>
+    </style>
+    <!-- 13. Synthwave -->
+    <style name="Theme.AnimeApp.Synthwave" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_synth_primary</item>
+        <item name="colorPrimaryContainer">@color/th_synth_primary_dim</item>
+        <item name="colorSecondary">@color/th_synth_secondary</item>
+        <item name="colorTertiary">@color/th_synth_tertiary</item>
+        <item name="colorOutline">@color/th_synth_outline</item>
+        <item name="android:windowBackground">@color/th_synth_deep</item>
+        <item name="colorSurface">@color/th_synth_surface</item>
+        <item name="colorSurfaceVariant">@color/th_synth_card</item>
+        <item name="android:statusBarColor">@color/th_synth_deep</item>
+        <item name="android:navigationBarColor">@color/th_synth_surface</item>
+        <item name="colorBgDeep">@color/th_synth_deep</item>
+        <item name="colorBgSurface">@color/th_synth_surface</item>
+        <item name="colorBgCard">@color/th_synth_card</item>
+        <item name="colorBgCardElevated">@color/th_synth_card_el</item>
+        <item name="colorGlassCard">@color/th_synth_glass</item>
+        <item name="colorGlassStroke">@color/th_synth_stroke</item>
+    </style>
+    <!-- 14. Tokyo Night -->
+    <style name="Theme.AnimeApp.TokyoNight" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_tokyo_primary</item>
+        <item name="colorPrimaryContainer">@color/th_tokyo_primary_dim</item>
+        <item name="colorSecondary">@color/th_tokyo_secondary</item>
+        <item name="colorTertiary">@color/th_tokyo_tertiary</item>
+        <item name="colorOutline">@color/th_tokyo_outline</item>
+        <item name="android:windowBackground">@color/th_tokyo_deep</item>
+        <item name="colorSurface">@color/th_tokyo_surface</item>
+        <item name="colorSurfaceVariant">@color/th_tokyo_card</item>
+        <item name="android:statusBarColor">@color/th_tokyo_deep</item>
+        <item name="android:navigationBarColor">@color/th_tokyo_surface</item>
+        <item name="colorBgDeep">@color/th_tokyo_deep</item>
+        <item name="colorBgSurface">@color/th_tokyo_surface</item>
+        <item name="colorBgCard">@color/th_tokyo_card</item>
+        <item name="colorBgCardElevated">@color/th_tokyo_card_el</item>
+        <item name="colorGlassCard">@color/th_tokyo_glass</item>
+        <item name="colorGlassStroke">@color/th_tokyo_stroke</item>
+    </style>
+    <!-- 15. Crimson -->
+    <style name="Theme.AnimeApp.Crimson" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_crimson_primary</item>
+        <item name="colorPrimaryContainer">@color/th_crimson_primary_dim</item>
+        <item name="colorSecondary">@color/th_crimson_secondary</item>
+        <item name="colorTertiary">@color/th_crimson_tertiary</item>
+        <item name="colorOutline">@color/th_crimson_outline</item>
+        <item name="android:windowBackground">@color/th_crimson_deep</item>
+        <item name="colorSurface">@color/th_crimson_surface</item>
+        <item name="colorSurfaceVariant">@color/th_crimson_card</item>
+        <item name="android:statusBarColor">@color/th_crimson_deep</item>
+        <item name="android:navigationBarColor">@color/th_crimson_surface</item>
+        <item name="colorBgDeep">@color/th_crimson_deep</item>
+        <item name="colorBgSurface">@color/th_crimson_surface</item>
+        <item name="colorBgCard">@color/th_crimson_card</item>
+        <item name="colorBgCardElevated">@color/th_crimson_card_el</item>
+        <item name="colorGlassCard">@color/th_crimson_glass</item>
+        <item name="colorGlassStroke">@color/th_crimson_stroke</item>
+    </style>
+    <!-- 16. Jade -->
+    <style name="Theme.AnimeApp.Jade" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_jade_primary</item>
+        <item name="colorPrimaryContainer">@color/th_jade_primary_dim</item>
+        <item name="colorSecondary">@color/th_jade_secondary</item>
+        <item name="colorTertiary">@color/th_jade_tertiary</item>
+        <item name="colorOutline">@color/th_jade_outline</item>
+        <item name="android:windowBackground">@color/th_jade_deep</item>
+        <item name="colorSurface">@color/th_jade_surface</item>
+        <item name="colorSurfaceVariant">@color/th_jade_card</item>
+        <item name="android:statusBarColor">@color/th_jade_deep</item>
+        <item name="android:navigationBarColor">@color/th_jade_surface</item>
+        <item name="colorBgDeep">@color/th_jade_deep</item>
+        <item name="colorBgSurface">@color/th_jade_surface</item>
+        <item name="colorBgCard">@color/th_jade_card</item>
+        <item name="colorBgCardElevated">@color/th_jade_card_el</item>
+        <item name="colorGlassCard">@color/th_jade_glass</item>
+        <item name="colorGlassStroke">@color/th_jade_stroke</item>
+    </style>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  COMPONENT STYLES                                                  -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+    <!-- Refined light-weight title -->
+    <style name="TextAppearance.AnimeApp.Title" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:textSize">30sp</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:textColor">@color/text_primary</item>
+    </style>
+
+    <!-- Refined small caps label -->
+    <style name="TextAppearance.AnimeApp.Label" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">10sp</item>
+        <item name="android:letterSpacing">0.16</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
+
+    <!-- Glass card style — generous radius, translucent surface, hairline stroke -->
+    <style name="CardStyle.AnimeApp" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardCornerRadius">18dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardBackgroundColor">?attr/colorGlassCard</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">?attr/colorGlassStroke</item>
+    </style>
+
+    <!-- Solid card — settings cards, dialog inner cards -->
+    <style name="CardStyle.AnimeApp.Solid">
+        <item name="cardCornerRadius">18dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardBackgroundColor">?attr/colorBgCard</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">?attr/colorGlassStroke</item>
+    </style>
+
+    <!-- Eyebrow label — small caps + tracking -->
+    <style name="TextAppearance.AnimeApp.Eyebrow" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">10sp</item>
+        <item name="android:letterSpacing">0.22</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+    </style>
+
+    <!-- Display title — large thin -->
+    <style name="TextAppearance.AnimeApp.Display" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:textSize">36sp</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:textColor">@color/text_primary</item>
+    </style>
+
+    <!-- Section title — cards, settings sub-headers -->
+    <style name="TextAppearance.AnimeApp.Section" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">11sp</item>
+        <item name="android:letterSpacing">0.18</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <!-- Dialog -->
+    <style name="DialogTheme" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/bg_surface</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorPrimary">?attr/colorPrimary</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="buttonBarPositiveButtonStyle">@style/PositiveButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/NegativeButton</item>
+    </style>
+
+    <style name="PositiveButton" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="android:letterSpacing">0.04</item>
+    </style>
+
+    <style name="NegativeButton" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:letterSpacing">0.04</item>
+    </style>
+
+    <!-- Primary button — warm solid, gentle contrast, generous padding -->
+    <style name="Button.AnimeApp.Primary" parent="Widget.Material3.Button">
+        <item name="backgroundTint">?attr/colorPrimary</item>
+        <item name="android:textColor">@color/bg_deep</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="cornerRadius">22dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <!-- Ghost button — minimal, muted -->
+    <style name="Button.AnimeApp.Ghost" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="strokeColor">?attr/colorGlassStroke</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="cornerRadius">22dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:backgroundTint">#08E3DAD0</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <!-- Danger button -->
+    <style name="Button.AnimeApp.Danger" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="strokeColor">#30B37474</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="android:textColor">@color/col_delete</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="cornerRadius">22dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:backgroundTint">#14B37474</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <!-- Success button -->
+    <style name="Button.AnimeApp.Success" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="strokeColor">#308AB5A2</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="android:textColor">@color/col_sec</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="cornerRadius">22dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:backgroundTint">#108AB5A2</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+</resources>

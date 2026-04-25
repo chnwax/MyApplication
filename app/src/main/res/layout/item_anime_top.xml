@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="150dp"
+    android:layout_marginBottom="8dp"
+    android:layout_marginStart="6dp"
+    android:layout_marginEnd="6dp"
+    app:cardCornerRadius="20dp"
+    app:cardElevation="0dp"
+    app:cardBackgroundColor="?attr/colorBgCard"
+    app:strokeWidth="1dp"
+    app:strokeColor="?attr/colorGlassStroke"
+    android:clipToOutline="true">
+
+    <!-- Backdrop — blurred by adapter (API 31+) -->
+    <com.example.animelist.PannableImageView
+        android:id="@+id/ivBackdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null" />
+
+    <!-- Bottom-heavy gradient for text readability -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_backdrop_gradient" />
+
+    <!-- Top shimmer overlay for frosted feel -->
+    <View
+        android:id="@+id/glassOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_glass_overlay" />
+
+    <!-- Title — refined, centered, softer shadow -->
+    <TextView
+        android:id="@+id/tvTitle"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingTop="18dp"
+        android:paddingBottom="44dp"
+        android:textSize="28sp"
+        android:textColor="#FFF5EEE5"
+        android:fontFamily="serif"
+        android:textStyle="bold"
+        android:textAllCaps="true"
+        android:letterSpacing="-0.01"
+        android:shadowColor="#C0000000"
+        android:shadowDx="0"
+        android:shadowDy="2"
+        android:shadowRadius="18"
+        android:maxLines="2"
+        android:ellipsize="end" />
+
+    <!-- Frosted bottom band with position pill -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="12dp">
+
+        <TextView
+            android:id="@+id/tvPosition"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:minWidth="36dp"
+            android:gravity="center"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:textColor="#FFF5EEE5"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="0.04"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:background="@drawable/bg_position_badge" />
+
+        <!-- Tier badge (SSS / S / A / B / C / D / F) -->
+        <TextView
+            android:id="@+id/tvTierBadge"
+            android:layout_width="36dp"
+            android:layout_height="24dp"
+            android:gravity="center"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FFFFFFFF"
+            android:background="@drawable/bg_tier_badge"
+            android:layout_marginStart="8dp"
+            android:visibility="gone" />
+
+        <!-- Binding-compat hidden views -->
+        <ImageView
+            android:id="@+id/ivDragHandle"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
+        <ImageView
+            android:id="@+id/btnRename"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
+        <ImageView
+            android:id="@+id/btnDelete"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
+
+    </LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>

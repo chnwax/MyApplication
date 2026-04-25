@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Soft glass overlay — gentle top shimmer + soft lavender accent -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Very soft white shimmer at top edge -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#0AFFFFFF"
+                android:endColor="#00FFFFFF"
+                android:type="linear"/>
+        </shape>
+    </item>
+    <!-- Soft lavender glow from bottom — brand accent -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="90"
+                android:startColor="#08C4A7E7"
+                android:endColor="#00C4A7E7"
+                android:type="linear"/>
+        </shape>
+    </item>
+</layer-list>

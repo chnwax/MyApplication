@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="22dp"
+    android:paddingEnd="14dp"
+    android:paddingTop="24dp"
+    android:paddingBottom="20dp">
+
+    <View
+        android:layout_width="3dp"
+        android:layout_height="44dp"
+        android:background="#c9a86c"
+        android:layout_marginEnd="14dp" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Tier List"
+            android:textSize="26sp"
+            android:fontFamily="sans-serif-light"
+            android:letterSpacing="-0.02"
+            android:textColor="@color/text_primary" />
+
+        <TextView
+            android:id="@+id/tvCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="0 anime"
+            android:textSize="12sp"
+            android:textColor="#c9a86c"
+            android:alpha="0.85"
+            android:fontFamily="sans-serif-light"
+            android:layout_marginTop="1dp" />
+
+    </LinearLayout>
+
+    <!-- + Dodaj -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnAdd"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:text="+"
+        android:textSize="20sp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        android:backgroundTint="#c9a86c"
+        android:textColor="@color/bg_deep"
+        android:layout_marginEnd="8dp"
+        style="@style/Button.AnimeApp.Primary"
+        app:cornerRadius="20dp" />
+
+    <!-- ⚙ Ustawienia -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnImport"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:text="⚙"
+        android:textSize="16sp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        android:layout_marginEnd="6dp"
+        style="@style/Button.AnimeApp.Ghost"
+        app:cornerRadius="18dp" />
+
+    <!-- ⋮ popup menu -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnCopy"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:text="⋮"
+        android:textSize="18sp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        style="@style/Button.AnimeApp.Ghost"
+        app:cornerRadius="18dp" />
+
+</LinearLayout>

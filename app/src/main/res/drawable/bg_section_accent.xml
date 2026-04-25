@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Soft vertical accent bar — fades to low-alpha at bottom -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:type="linear"
+        android:angle="270"
+        android:startColor="#E6AA9CBB"
+        android:endColor="#30AA9CBB" />
+    <corners android:radius="3dp" />
+</shape>

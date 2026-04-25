@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="8dp"
+    android:layout_marginStart="6dp"
+    android:layout_marginEnd="6dp"
+    app:cardCornerRadius="18dp"
+    app:cardElevation="0dp"
+    app:cardBackgroundColor="?attr/colorGlassCard"
+    app:strokeWidth="1dp"
+    app:strokeColor="?attr/colorGlassStroke"
+    android:clipToOutline="true">
+
+    <!-- Subtle top highlight for depth -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_glass_overlay" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp">
+
+        <!-- Position pill -->
+        <TextView
+            android:id="@+id/tvPosition"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:minWidth="36dp"
+            android:gravity="center"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:textColor="?attr/colorPrimary"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="0.04"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:background="@drawable/bg_rank_badge_soft"
+            android:layout_marginEnd="14dp" />
+
+        <!-- Tier badge (SSS / S / A / B / C / D / F) -->
+        <TextView
+            android:id="@+id/tvTierBadge"
+            android:layout_width="36dp"
+            android:layout_height="24dp"
+            android:gravity="center"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FFFFFFFF"
+            android:background="@drawable/bg_tier_badge"
+            android:layout_marginEnd="8dp"
+            android:visibility="gone" />
+
+        <!-- Title -->
+        <TextView
+            android:id="@+id/tvTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textSize="15sp"
+            android:lineSpacingMultiplier="1.15"
+            android:textColor="@color/text_primary"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="-0.005" />
+
+        <!-- Ongoing / episode badge -->
+        <TextView
+            android:id="@+id/tvOngoingBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="NA BIEŻĄCO"
+            android:textSize="8sp"
+            android:textStyle="bold"
+            android:textColor="?attr/colorSecondary"
+            android:letterSpacing="0.12"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
+            android:background="@drawable/bg_badge_ongoing"
+            android:layout_marginStart="8dp"
+            android:visibility="gone" />
+
+        <!-- Drag handle -->
+        <ImageView
+            android:id="@+id/ivDragHandle"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:src="@drawable/ic_drag_handle"
+            android:scaleType="center"
+            android:layout_marginStart="6dp"
+            android:visibility="gone"
+            android:alpha="0.6"
+            android:contentDescription="Drag to reorder" />
+
+        <!-- Rename button (hidden placeholder for binding compat) -->
+        <ImageView
+            android:id="@+id/btnRename"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
+
+        <!-- Delete button -->
+        <ImageView
+            android:id="@+id/btnDelete"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:src="@drawable/ic_delete"
+            android:scaleType="center"
+            android:layout_marginStart="2dp"
+            android:visibility="gone"
+            android:alpha="0.7"
+            android:contentDescription="Delete" />
+
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

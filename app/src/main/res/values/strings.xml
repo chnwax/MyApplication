@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rankr</string>
+    <string name="import_title">Importuj</string>
+    <string name="watchlist_title">Watchlist</string>
+    <string name="general_list">OGÓLNA</string>
+    <string name="romance_list">ROMANS</string>
+    <string name="romance_subtitle">Dusty rose &amp; tender stories</string>
+</resources>
