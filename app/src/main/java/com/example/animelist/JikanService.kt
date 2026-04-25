@@ -264,6 +264,54 @@ object JikanService {
         } catch (e: Exception) { null }
     }
 
+    suspend fun fetchSynopsis(malId: Int): String? {
+        return try {
+            val url = "https://api.jikan.moe/v4/anime/$malId"
+            val request = Request.Builder().url(url).header("User-Agent", UA).build()
+            fun parse(body: String?): String? {
+                val data = JSONObject(body ?: return null).optJSONObject("data") ?: return null
+                return data.optString("synopsis", "").takeIf { it.isNotEmpty() && it != "null" }
+            }
+            val resp = client.newCall(request).execute()
+            val code = resp.code; val body = resp.use { it.body?.string() }
+            when {
+                code == 200 -> parse(body)
+                code == 429 || code >= 500 -> {
+                    delay(2500)
+                    client.newCall(request).execute().use { r ->
+                        if (!r.isSuccessful) null else parse(r.body?.string())
+                    }
+                }
+                else -> null
+            }
+        } catch (e: Exception) { null }
+    }
+
+    suspend fun fetchStreamingSites(malId: Int): List<String> {
+        return try {
+            val url = "https://api.jikan.moe/v4/anime/$malId/streaming"
+            val request = Request.Builder().url(url).header("User-Agent", UA).build()
+            fun parse(body: String?): List<String> {
+                val arr = JSONObject(body ?: return emptyList()).optJSONArray("data") ?: return emptyList()
+                return (0 until arr.length()).mapNotNull { i ->
+                    arr.getJSONObject(i).optString("name", "").takeIf { it.isNotEmpty() && it != "null" }
+                }
+            }
+            val resp = client.newCall(request).execute()
+            val code = resp.code; val body = resp.use { it.body?.string() }
+            when {
+                code == 200 -> parse(body)
+                code == 429 || code >= 500 -> {
+                    delay(2500)
+                    client.newCall(request).execute().use { r ->
+                        if (!r.isSuccessful) emptyList() else parse(r.body?.string())
+                    }
+                }
+                else -> emptyList()
+            }
+        } catch (e: Exception) { emptyList() }
+    }
+
     suspend fun fetchBackdropUrlById(malId: Int): String? {
         return try {
             val url = "https://api.jikan.moe/v4/anime/$malId"
