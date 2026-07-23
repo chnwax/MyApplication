@@ -23,7 +23,10 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
-    private const val BASE_URL = "https://api.jikan.moe/v4/"
+    // Jikan public API is discontinued (off 2026-10-01). Tenrai is a drop-in
+    // Jikan-v4-schema MAL API (native MAL data, same routes/fields). AniList is
+    // the fallback inside JikanService when Tenrai fails.
+    private const val BASE_URL = "https://api.tenrai.org/v1/"
     private const val UA = "AnimeListApp/1.0 (Android)"
     private const val CACHE_SIZE = 10L * 1024 * 1024  // 10 MB
 
@@ -65,12 +68,6 @@ private class UserAgentInterceptor(private val userAgent: String) : Interceptor 
         chain.proceed(
             chain.request().newBuilder()
                 .header("User-Agent", userAgent)
-                // CRITICAL: force identity. OkHttp auto-adds Accept-Encoding: gzip
-                // unless we set it ourselves, and Jikan/MAL's upstream returns
-                // 504 "BadResponseException" for any gzip-requested response.
-                // Setting it here also disables OkHttp transparent decompression
-                // (fine — identity means no compression to decode).
-                .header("Accept-Encoding", "identity")
                 .build()
         )
 }
