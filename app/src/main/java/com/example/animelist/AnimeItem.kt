@@ -19,22 +19,13 @@ data class AnimeItem(
     val imageOffsetY: Float = 0.5f,
     val localImagePath: String? = null,
     val isOngoing: Boolean? = null,
-    /** English title from MAL (populated via search) */
     val titleEn: String? = null,
-    /** Japanese title from MAL */
     val titleJp: String? = null,
-    /** How many episodes have aired so far (ongoing shows) */
     val episodesAired: Int? = null,
-    /** Total planned/completed episode count */
     val totalEpisodes: Int? = null,
-    /** Duration in minutes per episode */
     val episodeDuration: Int? = null,
-    /** Tier label (SSS, S, A, B, C, D, F) or null for unlabeled */
     val tierLabel: String? = null,
-    /** MAL score (0.0–10.0) fetched from Jikan */
-    val malScore: Double? = null,
-    /** True for user-placed tier separator rows (not real anime) */
-    val isSeparator: Boolean = false
+    val malScore: Double? = null
 ) : Parcelable
 
 enum class ListType {

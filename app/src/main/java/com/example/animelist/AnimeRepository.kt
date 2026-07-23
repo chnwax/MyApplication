@@ -1,15 +1,27 @@
 package com.example.animelist
 
 import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
+import javax.inject.Inject
+import javax.inject.Singleton
 
-class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
+@Singleton
+class AnimeRepository @Inject constructor(
+    private val dao: AnimeDao,
+    private val sepDao: TierSeparatorDao,
+    @ApplicationContext private val context: Context,
+    private val jikan: JikanService
+) {
 
     companion object {
+        // Single source of truth — AnimeAdapter.TOP_LIMIT_DEFAULT references this.
         const val BACKDROP_LIMIT = 10
     }
 
@@ -20,17 +32,18 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
     fun observeGeneral():  Flow<List<AnimeItem>> = dao.observeByType(ListType.GENERAL.name)
     fun observeRomance():  Flow<List<AnimeItem>> = dao.observeByType(ListType.ROMANCE.name)
     fun observeWatchlist():Flow<List<AnimeItem>> = dao.observeByType(ListType.WATCHLIST.name)
+    fun observeGeneralSeparators():  Flow<List<TierSeparator>> = sepDao.observeByType(ListType.GENERAL.name)
+    fun observeRomanceSeparators():  Flow<List<TierSeparator>> = sepDao.observeByType(ListType.ROMANCE.name)
 
     suspend fun addSeparator(type: ListType, label: String): Long {
-        val nextPos = dao.getMaxPosition(type.name) + 1
-        return dao.insert(
-            AnimeItem(id = 0, title = label, position = nextPos, listType = type, isSeparator = true)
-        )
+        val animeMax = dao.getMaxPosition(type.name)
+        val sepMax   = sepDao.getMaxPosition(type.name)
+        val nextPos  = maxOf(animeMax, sepMax) + 1
+        return sepDao.insert(TierSeparator(id = 0, listType = type, position = nextPos, label = label))
     }
 
-    suspend fun removeSeparator(type: ListType, id: Long) {
-        val target = dao.getByType(type.name).firstOrNull { it.id == id } ?: return
-        dao.deleteAndShiftDown(target)
+    suspend fun removeSeparator(id: Long) {
+        sepDao.deleteById(id)
     }
 
     suspend fun addAnime(type: ListType, title: String, position: Int): Long {
@@ -49,28 +62,41 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
         deleteLocalImage(target.id)
     }
 
-    suspend fun reorderList(type: ListType, reordered: List<AnimeItem>) {
-        val current = dao.getByType(type.name).associateBy { it.id }
-        val updates = reordered.mapIndexedNotNull { index, item ->
-            val newPos = index + 1
-            if (current[item.id]?.position != newPos) item.id to newPos else null
+    suspend fun reorderList(
+        type: ListType,
+        anime: List<AnimeItem>,
+        separators: List<TierSeparator>
+    ) {
+        val currentAnime = dao.getByType(type.name).associateBy { it.id }
+        val animeUpdates = anime.mapIndexedNotNull { _, item ->
+            if (currentAnime[item.id]?.position != item.position) item.id to item.position else null
         }
-        if (updates.isNotEmpty()) dao.updatePositions(updates)
-        // Persist tier label changes (drag-drop between tiers)
-        for (item in reordered) {
-            val prev = current[item.id] ?: continue
+        if (animeUpdates.isNotEmpty()) dao.updatePositions(animeUpdates)
+        for (item in anime) {
+            val prev = currentAnime[item.id] ?: continue
             if (prev.tierLabel != item.tierLabel) dao.updateTierLabel(item.id, item.tierLabel)
+        }
+        val currentSeps = sepDao.getByType(type.name).associateBy { it.id }
+        for (sep in separators) {
+            if (currentSeps[sep.id]?.position != sep.position) {
+                sepDao.updatePosition(sep.id, sep.position)
+            }
         }
     }
 
     suspend fun importFromText(type: ListType, text: String) {
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.isEmpty()) return
+        val existingTitles = dao.getByType(type.name).map { it.title.trim().lowercase() }.toHashSet()
+        val newLines = lines.filter { it.lowercase() !in existingTitles }
+        if (newLines.isEmpty()) return
         val nextPos = dao.getMaxPosition(type.name) + 1
-        dao.insertAll(lines.mapIndexed { i, line ->
+        dao.insertAll(newLines.mapIndexed { i, line ->
             AnimeItem(id = 0, title = line, position = nextPos + i, listType = type)
         })
     }
+
+    suspend fun updateMalScore(id: Long, score: Double) = dao.updateMalScore(id, score)
 
     suspend fun addToWatchlist(title: String): Long {
         val nextPos = dao.getMaxPosition(ListType.WATCHLIST.name) + 1
@@ -99,11 +125,11 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
         )
         val id = dao.insert(item)
         // Fetch backdrop image in background — no blocking wait
-        val url = JikanService.fetchBackdropUrlById(result.malId)
+        val url = jikan.fetchBackdropUrlById(result.malId)
         if (url != null) {
             dao.updateBackdropUrl(id, url)
             val destFile = backdropsDir.resolve("${id}.jpg")
-            if (JikanService.downloadImageToFile(url, destFile)) {
+            if (jikan.downloadImageToFile(url, destFile)) {
                 dao.updateLocalImagePath(id, destFile.absolutePath)
             }
         }
@@ -111,6 +137,14 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
     }
 
     suspend fun removeFromWatchlist(id: Long) = removeAnime(ListType.WATCHLIST, id)
+
+    suspend fun reAddItem(item: AnimeItem) {
+        dao.addAnimeAtomic(
+            item.listType.name,
+            item.copy(id = 0),
+            item.position
+        )
+    }
 
     // ── Backdrop fetching ─────────────────────────────────────────────────────
 
@@ -124,22 +158,26 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
             coroutineScope {
                 batch.map { item ->
                     async {
-                        val url: String? = if (item.backdropUrl != null) {
-                            item.backdropUrl
-                        } else {
-                            val fetched = if (item.malId != null) {
-                                JikanService.fetchBackdropUrlById(item.malId)
-                            } else {
-                                JikanService.fetchBackdropUrl(item.title)
+                        try {
+                            withTimeout(30_000L) {
+                                val url: String? = if (item.backdropUrl != null) {
+                                    item.backdropUrl
+                                } else {
+                                    val fetched = if (item.malId != null) {
+                                        jikan.fetchBackdropUrlById(item.malId)
+                                    } else {
+                                        jikan.fetchBackdropUrl(item.title)
+                                    }
+                                    dao.updateBackdropUrl(item.id, fetched)
+                                    fetched
+                                }
+                                if (url != null) {
+                                    val destFile = backdropsDir.resolve("${item.id}.jpg")
+                                    val ok = jikan.downloadImageToFile(url, destFile)
+                                    if (ok) dao.updateLocalImagePath(item.id, destFile.absolutePath)
+                                }
                             }
-                            dao.updateBackdropUrl(item.id, fetched)
-                            fetched
-                        }
-                        if (url != null) {
-                            val destFile = backdropsDir.resolve("${item.id}.jpg")
-                            val ok = JikanService.downloadImageToFile(url, destFile)
-                            if (ok) dao.updateLocalImagePath(item.id, destFile.absolutePath)
-                        }
+                        } catch (_: TimeoutCancellationException) { }
                     }
                 }.awaitAll()
             }
@@ -151,14 +189,14 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
         dao.updateMalId(item.id, malId)
         if (item.position <= backdropLimit) {
             val url = if (malId != null) {
-                JikanService.fetchBackdropUrlById(malId)
+                jikan.fetchBackdropUrlById(malId)
             } else {
-                JikanService.fetchBackdropUrl(item.title)
+                jikan.fetchBackdropUrl(item.title)
             }
             dao.updateBackdropUrl(item.id, url)
             if (url != null) {
                 val destFile = backdropsDir.resolve("${item.id}.jpg")
-                val ok = JikanService.downloadImageToFile(url, destFile)
+                val ok = jikan.downloadImageToFile(url, destFile)
                 if (ok) dao.updateLocalImagePath(item.id, destFile.absolutePath)
             }
         }
@@ -193,40 +231,48 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
             onProgress?.invoke(idx + 1, total)
             val malId = item.malId
             if (malId != null) {
-                val (eps, dur, airing) = JikanService.fetchEpisodeInfo(malId)
+                val (eps, dur, airing) = jikan.fetchEpisodeInfo(malId)
+                // If this season finished, walk sequels to find the currently airing one.
+                val ongoingSeasonId: Int? = if (airing) malId else run {
+                    delay(400)
+                    jikan.fetchChainOngoingSeasonId(malId)
+                }
+                val effectiveAiring = ongoingSeasonId != null
                 // Only update if we got real data — never wipe existing episode info on API failure
                 if (eps != null || dur != null) {
-                    // For ongoing anime: eps = total planned, NOT aired count.
-                    // Fetch actual aired count from the /episodes endpoint (community-updated).
-                    val actualAired: Int? = if (airing) {
+                    // For ongoing anime fetch episode counts from the AIRING season, not the base entry.
+                    val (ongoingEps, _, _) = if (effectiveAiring && ongoingSeasonId != malId) {
                         delay(400)
-                        JikanService.fetchEpisodesAiredCount(malId)
+                        jikan.fetchEpisodeInfo(ongoingSeasonId!!)
+                    } else Triple(eps, dur, airing)
+
+                    val actualAired: Int? = if (effectiveAiring) {
+                        delay(400)
+                        jikan.fetchEpisodesAiredCount(ongoingSeasonId!!)
                     } else null
 
                     dao.updateEpisodeInfo(
                         id              = item.id,
-                        isOngoing       = airing,
+                        isOngoing       = effectiveAiring,
                         episodesAired   = actualAired,
-                        totalEpisodes   = eps ?: item.totalEpisodes,
+                        totalEpisodes   = ongoingEps ?: eps ?: item.totalEpisodes,
                         episodeDuration = dur ?: item.episodeDuration
                     )
-                } else if (airing) {
+                } else if (effectiveAiring) {
                     // Main endpoint failed but anime is ongoing — still fetch aired count
-                    val actualAired: Int? = if (item.episodesAired == null) {
-                        delay(400)
-                        JikanService.fetchEpisodesAiredCount(malId)
-                    } else item.episodesAired
+                    delay(400)
+                    val actualAired = jikan.fetchEpisodesAiredCount(ongoingSeasonId!!)
                     dao.updateEpisodeInfo(
                         id              = item.id,
                         isOngoing       = true,
-                        episodesAired   = actualAired,
+                        episodesAired   = actualAired ?: item.episodesAired,
                         totalEpisodes   = item.totalEpisodes,
                         episodeDuration = item.episodeDuration
                     )
                 }
                 // else: API failed entirely and not ongoing — keep existing data untouched
             } else {
-                val (airing, eps) = JikanService.fetchOngoingInfo(item.title, null)
+                val (airing, eps) = jikan.fetchOngoingInfo(item.title, null)
                 if (airing != null && (eps != null || airing == false)) {
                     dao.updateEpisodeInfo(
                         id              = item.id,
@@ -251,7 +297,7 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
         val total = items.size
         items.forEachIndexed { idx, item ->
             onProgress?.invoke(idx + 1, total)
-            val score = JikanService.fetchScoreById(item.malId!!)
+            val score = jikan.fetchScoreById(item.malId!!)
             if (score != null) {
                 dao.updateMalScore(item.id, score)
             }
@@ -272,7 +318,7 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
             onProgress?.invoke(idx + 1, total)
             val malId = item.malId ?: return@forEachIndexed
             try {
-                val (totalEps, dur) = JikanService.fetchAllSeasonsEpisodeInfo(malId)
+                val (totalEps, dur) = jikan.fetchAllSeasonsEpisodeInfo(malId)
                 // Only persist when we got real data
                 if (totalEps > 0 || dur != null) {
                     dao.updateEpisodeInfo(
@@ -298,7 +344,7 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
         items.forEach { item ->
             val malId = item.malId ?: return@forEach
             try {
-                val (totalEps, dur) = JikanService.fetchAllSeasonsEpisodeInfo(malId)
+                val (totalEps, dur) = jikan.fetchAllSeasonsEpisodeInfo(malId)
                 if (totalEps > 0 || dur != null) {
                     dao.updateEpisodeInfo(
                         id              = item.id,
@@ -341,7 +387,7 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
             else -> null
         }
         val episodesAired: Int? = if (isOngoing == true) {
-            JikanService.fetchEpisodesAiredCount(result.malId)
+            jikan.fetchEpisodesAiredCount(result.malId)
         } else null
 
         val item = AnimeItem(
@@ -365,11 +411,11 @@ class AnimeRepository(private val dao: AnimeDao, private val context: Context) {
         }
         if (insertPos <= backdropLimit) {
             delay(400)
-            val url = JikanService.fetchBackdropUrlById(result.malId)
+            val url = jikan.fetchBackdropUrlById(result.malId)
             if (url != null) {
                 dao.updateBackdropUrl(id, url)
                 val destFile = backdropsDir.resolve("${id}.jpg")
-                if (JikanService.downloadImageToFile(url, destFile)) {
+                if (jikan.downloadImageToFile(url, destFile)) {
                     dao.updateLocalImagePath(id, destFile.absolutePath)
                 }
             }

@@ -17,271 +17,720 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="20dp">
+            android:orientation="vertical">
 
-            <!-- ── Back button + title row ─────────────────────────────────── -->
+            <!-- Hero header -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginBottom="6dp">
+                android:orientation="vertical"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="14dp"
+                android:paddingBottom="26dp">
 
-                <ImageButton
-                    android:id="@+id/btnBack"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:src="@drawable/ic_back_arrow"
-                    android:background="@drawable/bg_ghost_btn"
-                    android:padding="8dp"
-                    android:scaleType="fitCenter"
-                    android:contentDescription="Wróć"
-                    android:layout_marginEnd="12dp" />
+                <!-- Back button row -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginBottom="22dp">
+
+                    <ImageButton
+                        android:id="@+id/btnBack"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:src="@drawable/ic_back_arrow"
+                        android:background="@drawable/bg_ghost_btn"
+                        android:padding="8dp"
+                        android:scaleType="fitCenter"
+                        android:contentDescription="@string/cd_back"
+                        android:layout_marginEnd="14dp" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/label_ai_section"
+                        android:textSize="9sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.22"
+                        android:textColor="?attr/colorPrimary" />
+
+                </LinearLayout>
+
+                <!-- Hero title -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/title_rekomendacje"
+                    android:textSize="32sp"
+                    android:fontFamily="sans-serif-light"
+                    android:letterSpacing="-0.02"
+                    android:textColor="@color/text_primary"
+                    android:layout_marginBottom="10dp" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Rekomendacje AI ✨"
-                    android:textSize="22sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary" />
+                    android:text="@string/subtitle_ai_desc"
+                    android:textSize="13sp"
+                    android:textColor="@color/text_secondary"
+                    android:lineSpacingMultiplier="1.5" />
 
             </LinearLayout>
 
-            <TextView
+            <!-- Hairline separator -->
+            <View
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Wyślij swoje tier listy i watchlistę do AI — dostaniesz spersonalizowane rekomendacje co obejrzeć jako następne."
-                android:textSize="13sp"
-                android:textColor="@color/text_secondary"
-                android:lineSpacingMultiplier="1.4"
-                android:layout_marginBottom="20dp" />
+                android:layout_height="1dp"
+                android:background="?attr/colorOutline"
+                android:alpha="0.35"
+                android:layout_marginBottom="26dp" />
 
-            <!-- ── API Key setup (shown when key NOT saved) ───────────────── -->
             <LinearLayout
-                android:id="@+id/layoutApiKey"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:visibility="visible">
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp">
 
-                <com.google.android.material.card.MaterialCardView
+                <!-- API Key section -->
+                <LinearLayout
+                    android:id="@+id/layoutApiKey"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="0dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="#33a78bfa"
-                    app:cardBackgroundColor="@color/glass_card_bg">
+                    android:orientation="vertical"
+                    android:visibility="visible">
 
-                    <LinearLayout
+                    <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="16dp">
+                        android:text="@string/label_klucz_api"
+                        android:textSize="9sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.22"
+                        android:textColor="?attr/colorPrimary"
+                        android:layout_marginBottom="10dp" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="🔑  Klucz API Gemini"
-                            android:textSize="15sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/text_primary"
-                            android:layout_marginBottom="8dp" />
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="20dp"
+                        app:cardCornerRadius="20dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="?attr/colorOutline"
+                        app:cardBackgroundColor="?attr/colorBgCard">
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Gemini jest darmowe. Wejdź na aistudio.google.com → Get API Key → Create API Key. Klucz jest zapisany lokalnie tylko na Twoim urządzeniu."
-                            android:textSize="12sp"
-                            android:textColor="@color/text_secondary"
-                            android:lineSpacingMultiplier="1.4"
-                            android:layout_marginBottom="14dp" />
+                            android:orientation="vertical"
+                            android:padding="20dp">
 
-                        <com.google.android.material.textfield.TextInputLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="AIza..."
-                            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
-                            android:layout_marginBottom="4dp">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/label_klucz_api_gemini"
+                                android:textSize="@dimen/text_body"
+                                android:fontFamily="sans-serif-medium"
+                                android:textColor="@color/text_primary"
+                                android:layout_marginBottom="8dp" />
 
-                            <com.google.android.material.textfield.TextInputEditText
-                                android:id="@+id/etApiKey"
+                            <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:inputType="textVisiblePassword"
-                                android:maxLines="1"
-                                android:textSize="13sp"
-                                android:fontFamily="monospace" />
+                                android:text="@string/msg_gemini_info"
+                                android:textSize="@dimen/text_caption"
+                                android:textColor="@color/text_secondary"
+                                android:lineSpacingMultiplier="1.4"
+                                android:layout_marginBottom="18dp" />
 
-                        </com.google.android.material.textfield.TextInputLayout>
+                            <com.google.android.material.textfield.TextInputLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="AIza..."
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_marginBottom="4dp">
 
-                        <TextView
-                            android:id="@+id/tvKeyError"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textSize="12sp"
-                            android:textColor="#ff6b6b"
-                            android:visibility="gone"
-                            android:layout_marginBottom="8dp" />
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/etApiKey"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:inputType="textVisiblePassword"
+                                    android:maxLines="1"
+                                    android:textSize="13sp"
+                                    android:fontFamily="monospace" />
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnSaveKey"
-                            android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:text="Zapisz klucz"
-                            android:textSize="14sp"
-                            android:layout_marginTop="8dp" />
+                            </com.google.android.material.textfield.TextInputLayout>
 
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
+                            <!-- Groq section -->
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="1dp"
+                                android:background="?attr/colorOutline"
+                                android:alpha="0.3"
+                                android:layout_marginTop="14dp"
+                                android:layout_marginBottom="14dp" />
 
-            </LinearLayout>
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Klucz API Groq (szybki + darmowy)"
+                                android:textSize="@dimen/text_body"
+                                android:fontFamily="sans-serif-medium"
+                                android:textColor="@color/text_primary"
+                                android:layout_marginBottom="6dp" />
 
-            <!-- ── Request section (shown when key IS saved) ─────────────── -->
-            <LinearLayout
-                android:id="@+id/layoutRequest"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Groq jest darmowy bez karty. Wejdź na console.groq.com → API Keys. Używany do rekomendacji (llama-3.3-70b) i tłumaczeń (llama-3.1-8b)."
+                                android:textSize="@dimen/text_caption"
+                                android:textColor="@color/text_secondary"
+                                android:lineSpacingMultiplier="1.4"
+                                android:layout_marginBottom="14dp" />
 
-                <!-- Key status row -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginBottom="16dp">
+                            <com.google.android.material.textfield.TextInputLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="gsk_..."
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_marginBottom="4dp">
 
-                    <TextView
-                        android:id="@+id/tvKeyMasked"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_secondary"
-                        android:fontFamily="monospace" />
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/etGroqApiKey"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:inputType="textVisiblePassword"
+                                    android:maxLines="1"
+                                    android:textSize="13sp"
+                                    android:fontFamily="monospace" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnChangeKey"
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:text="Zmień"
-                        android:textSize="11sp"
-                        android:minWidth="0dp"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+                            </com.google.android.material.textfield.TextInputLayout>
+
+                            <TextView
+                                android:id="@+id/tvKeyError"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textSize="@dimen/text_caption"
+                                android:textColor="?attr/colorError"
+                                android:visibility="gone"
+                                android:layout_marginBottom="8dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnSaveKey"
+                                android:layout_width="match_parent"
+                                android:layout_height="50dp"
+                                android:text="Zapisz klucze"
+                                android:textSize="@dimen/text_body"
+                                android:fontFamily="sans-serif-medium"
+                                android:layout_marginTop="10dp"
+                                style="@style/Button.AnimeApp.Primary" />
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
 
                 </LinearLayout>
 
-                <!-- Stats row -->
+                <!-- Request section -->
                 <LinearLayout
+                    android:id="@+id/layoutRequest"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginBottom="14dp">
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-                    <TextView
-                        android:id="@+id/tvWatchlistCount"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:textSize="13sp"
-                        android:textColor="@color/text_secondary" />
-
-                </LinearLayout>
-
-                <!-- Count picker -->
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    app:cardCornerRadius="14dp"
-                    app:cardElevation="0dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="#22ffffff"
-                    app:cardBackgroundColor="@color/glass_card_bg">
-
-                    <LinearLayout
+                    <!-- Key status row -->
+                    <com.google.android.material.card.MaterialCardView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:padding="14dp"
-                        android:gravity="center_vertical">
+                        android:layout_marginBottom="16dp"
+                        app:cardCornerRadius="16dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="?attr/colorOutline"
+                        app:cardBackgroundColor="?attr/colorBgCard">
 
-                        <TextView
-                            android:layout_width="0dp"
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:padding="14dp"
+                            android:gravity="center_vertical">
+
+                            <TextView
+                                android:id="@+id/tvKeyMasked"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:textSize="@dimen/text_caption"
+                                android:textColor="@color/text_hint"
+                                android:fontFamily="monospace" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnChangeKey"
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:text="@string/action_zmien"
+                                android:textSize="@dimen/text_caption"
+                                android:minWidth="0dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingStart="14dp"
+                                android:paddingEnd="14dp"
+                                style="@style/Button.AnimeApp.Ghost" />
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <!-- Mode toggle -->
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/toggleMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:singleSelection="true"
+                        app:selectionRequired="true"
+                        app:checkedButton="@id/btnModeRecommend"
+                        android:layout_marginBottom="16dp">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnModeRecommend"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
                             android:layout_weight="1"
-                            android:text="Ile rekomendacji?"
-                            android:textSize="14sp"
-                            android:textColor="@color/text_primary" />
+                            android:text="✨ Rekomendacje"
+                            android:textSize="12sp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp" />
 
-                        <Spinner
-                            android:id="@+id/spinnerCount"
-                            android:layout_width="120dp"
-                            android:layout_height="wrap_content" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnModeChat"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:text="💬 Pytanie do AI"
+                            android:textSize="12sp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp" />
 
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
 
-                <!-- Ask button -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAsk"
+                    <!-- Stats + options card -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="16dp"
+                        app:cardCornerRadius="20dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="?attr/colorOutline"
+                        app:cardBackgroundColor="?attr/colorBgCard">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="20dp">
+
+                            <!-- Stats line -->
+                            <TextView
+                                android:id="@+id/tvWatchlistCount"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textSize="13sp"
+                                android:textColor="@color/text_secondary"
+                                android:layout_marginBottom="14dp" />
+
+                            <!-- Divider -->
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="1dp"
+                                android:background="?attr/colorOutline"
+                                android:alpha="0.25"
+                                android:layout_marginBottom="14dp" />
+
+                            <!-- Provider label -->
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="DOSTAWCA AI"
+                                android:textSize="9sp"
+                                android:textStyle="bold"
+                                android:letterSpacing="0.22"
+                                android:textColor="?attr/colorPrimary"
+                                android:layout_marginBottom="10dp" />
+
+                            <!-- Provider toggle -->
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/toggleProvider"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                app:singleSelection="true"
+                                app:selectionRequired="true"
+                                app:checkedButton="@id/btnProviderGroq"
+                                android:layout_marginBottom="14dp">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnProviderGroq"
+                                    style="?attr/materialButtonOutlinedStyle"
+                                    android:layout_width="0dp"
+                                    android:layout_height="36dp"
+                                    android:layout_weight="1"
+                                    android:text="⚡ Groq"
+                                    android:textSize="12sp"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnProviderGemini"
+                                    style="?attr/materialButtonOutlinedStyle"
+                                    android:layout_width="0dp"
+                                    android:layout_height="36dp"
+                                    android:layout_weight="1"
+                                    android:text="✦ Gemini"
+                                    android:textSize="12sp"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp" />
+
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                            <!-- Divider -->
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="1dp"
+                                android:background="?attr/colorOutline"
+                                android:alpha="0.25"
+                                android:layout_marginBottom="14dp" />
+
+                            <!-- Source mode label -->
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="ŹRÓDŁO LISTY"
+                                android:textSize="9sp"
+                                android:textStyle="bold"
+                                android:letterSpacing="0.22"
+                                android:textColor="?attr/colorPrimary"
+                                android:layout_marginBottom="10dp" />
+
+                            <!-- Source mode toggle -->
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/toggleSourceMode"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                app:singleSelection="true"
+                                app:selectionRequired="true"
+                                app:checkedButton="@id/btnModeBoth"
+                                android:layout_marginBottom="14dp">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnModeBoth"
+                                    style="?attr/materialButtonOutlinedStyle"
+                                    android:layout_width="0dp"
+                                    android:layout_height="36dp"
+                                    android:layout_weight="1"
+                                    android:text="Obie"
+                                    android:textSize="12sp"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnModeGeneral"
+                                    style="?attr/materialButtonOutlinedStyle"
+                                    android:layout_width="0dp"
+                                    android:layout_height="36dp"
+                                    android:layout_weight="1"
+                                    android:text="Ogólna"
+                                    android:textSize="12sp"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnModeRomance"
+                                    style="?attr/materialButtonOutlinedStyle"
+                                    android:layout_width="0dp"
+                                    android:layout_height="36dp"
+                                    android:layout_weight="1"
+                                    android:text="Romans"
+                                    android:textSize="12sp"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp" />
+
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                            <!-- Divider -->
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="1dp"
+                                android:background="?attr/colorOutline"
+                                android:alpha="0.25"
+                                android:layout_marginBottom="14dp" />
+
+                            <!-- Watchlist switch row -->
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical"
+                                android:layout_marginBottom="14dp">
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="Uwzględnij watchlistę"
+                                        android:textSize="@dimen/text_body"
+                                        android:textColor="@color/text_primary" />
+
+                                    <TextView
+                                        android:id="@+id/tvWatchlistModeHint"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="Poleca z listy do obejrzenia"
+                                        android:textSize="11sp"
+                                        android:textColor="@color/text_hint" />
+
+                                </LinearLayout>
+
+                                <androidx.appcompat.widget.SwitchCompat
+                                    android:id="@+id/switchWatchlist"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:checked="true" />
+
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/layoutRecommendOnlyOptions"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical">
+
+                                <!-- Divider -->
+                                <View
+                                    android:layout_width="match_parent"
+                                    android:layout_height="1dp"
+                                    android:background="?attr/colorOutline"
+                                    android:alpha="0.25"
+                                    android:layout_marginBottom="14dp" />
+
+                                <!-- Prompt spinner row -->
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:layout_marginBottom="14dp">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="Prompt"
+                                        android:textSize="@dimen/text_body"
+                                        android:textColor="@color/text_primary" />
+
+                                    <Spinner
+                                        android:id="@+id/spinnerPrompt"
+                                        android:layout_width="150dp"
+                                        android:layout_height="wrap_content" />
+
+                                </LinearLayout>
+
+                                <!-- Divider -->
+                                <View
+                                    android:layout_width="match_parent"
+                                    android:layout_height="1dp"
+                                    android:background="?attr/colorOutline"
+                                    android:alpha="0.25"
+                                    android:layout_marginBottom="14dp" />
+
+                                <!-- Count row -->
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="@string/label_ile_rekomendacji"
+                                        android:textSize="@dimen/text_body"
+                                        android:textColor="@color/text_primary" />
+
+                                    <Spinner
+                                        android:id="@+id/spinnerCount"
+                                        android:layout_width="100dp"
+                                        android:layout_height="wrap_content" />
+
+                                </LinearLayout>
+
+                            </LinearLayout>
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <!-- Chat input card -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/layoutChatInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="16dp"
+                        android:visibility="gone"
+                        app:cardCornerRadius="20dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="?attr/colorOutline"
+                        app:cardBackgroundColor="?attr/colorBgCard">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="20dp">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="TWOJE PYTANIE"
+                                android:textSize="9sp"
+                                android:textStyle="bold"
+                                android:letterSpacing="0.22"
+                                android:textColor="?attr/colorPrimary"
+                                android:layout_marginBottom="10dp" />
+
+                            <com.google.android.material.textfield.TextInputLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="np. Jakie anime akcji mają klimat podobny do AoT?"
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/etChatQuestion"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:minLines="3"
+                                    android:maxLines="6"
+                                    android:gravity="top"
+                                    android:textSize="13sp"
+                                    android:inputType="textMultiLine|textCapSentences" />
+
+                            </com.google.android.material.textfield.TextInputLayout>
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="AI zna Twoje tier listy i watchlistę — pytaj o wszystko związane z anime."
+                                android:textSize="11sp"
+                                android:textColor="@color/text_hint"
+                                android:layout_marginTop="8dp"
+                                android:lineSpacingMultiplier="1.4" />
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <!-- Main CTA -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAsk"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:text="@string/action_zapytaj_ai"
+                        android:textSize="@dimen/text_body"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.04"
+                        android:layout_marginBottom="16dp"
+                        style="@style/Button.AnimeApp.Primary" />
+
+                    <!-- Chat CTA -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnChatAsk"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:text="Zapytaj AI 💬"
+                        android:textSize="@dimen/text_body"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.04"
+                        android:layout_marginBottom="16dp"
+                        android:visibility="gone"
+                        style="@style/Button.AnimeApp.Primary" />
+
+                    <ProgressBar
+                        android:id="@+id/progressBar"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
+                        android:visibility="gone"
+                        android:layout_marginBottom="16dp" />
+
+                </LinearLayout>
+
+                <!-- Error -->
+                <TextView
+                    android:id="@+id/tvError"
                     android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:text="Zapytaj AI ✨"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="12dp" />
+                    android:layout_height="wrap_content"
+                    android:textSize="13sp"
+                    android:textColor="?attr/colorError"
+                    android:lineSpacingMultiplier="1.4"
+                    android:visibility="gone"
+                    android:layout_marginBottom="16dp" />
 
-                <!-- Progress bar -->
-                <ProgressBar
-                    android:id="@+id/progressBar"
+                <!-- Results header -->
+                <TextView
+                    android:id="@+id/tvResultsHeader"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.22"
+                    android:textColor="?attr/colorPrimary"
                     android:visibility="gone"
                     android:layout_marginBottom="12dp" />
 
+                <!-- Results cards -->
+                <LinearLayout
+                    android:id="@+id/llResults"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <!-- Chat response -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardChatResponse"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    android:layout_marginTop="4dp"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="1dp"
+                    app:strokeColor="?attr/colorOutline"
+                    app:cardBackgroundColor="?attr/colorBgCard">
+
+                    <TextView
+                        android:id="@+id/tvChatResponse"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:padding="18dp"
+                        android:textSize="14sp"
+                        android:textColor="@color/text_primary"
+                        android:lineSpacingMultiplier="1.6" />
+
+                </com.google.android.material.card.MaterialCardView>
+
             </LinearLayout>
-
-            <!-- ── Error message ─────────────────────────────────────────── -->
-            <TextView
-                android:id="@+id/tvError"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textSize="13sp"
-                android:textColor="#ff6b6b"
-                android:lineSpacingMultiplier="1.4"
-                android:visibility="gone"
-                android:layout_marginBottom="16dp" />
-
-            <!-- ── Results header ─────────────────────────────────────────── -->
-            <TextView
-                android:id="@+id/tvResultsHeader"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="17sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
-                android:visibility="gone"
-                android:layout_marginBottom="12dp" />
-
-            <!-- ── Results cards (added programmatically) ─────────────────── -->
-            <LinearLayout
-                android:id="@+id/llResults"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
 
         </LinearLayout>
     </ScrollView>

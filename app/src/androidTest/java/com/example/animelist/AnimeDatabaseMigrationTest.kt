@@ -1,0 +1,147 @@
+package com.example.animelist
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.IOException
+
+@RunWith(AndroidJUnit4::class)
+class AnimeDatabaseMigrationTest {
+
+    private val testDbName = "migration-test"
+
+    @get:Rule
+    val helper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        AnimeDatabase::class.java
+    )
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate1To2() {
+        helper.createDatabase(testDbName, 1).apply {
+            execSQL("INSERT INTO anime_items (title, position, listType) VALUES ('Test', 1, 'GENERAL')")
+            close()
+        }
+        helper.runMigrationsAndValidate(testDbName, 2, true, *allMigrations())
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate2To3() {
+        helper.createDatabase(testDbName, 2).apply {
+            execSQL("INSERT INTO anime_items (title, position, listType) VALUES ('Test', 1, 'GENERAL')")
+            close()
+        }
+        helper.runMigrationsAndValidate(testDbName, 3, true, *allMigrations())
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate3To4() {
+        helper.createDatabase(testDbName, 3).apply {
+            execSQL("INSERT INTO anime_items (title, position, listType, imageOffsetX, imageOffsetY) VALUES ('Test', 1, 'GENERAL', 0.0, 0.0)")
+            close()
+        }
+        helper.runMigrationsAndValidate(testDbName, 4, true, *allMigrations())
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate4To5() {
+        helper.createDatabase(testDbName, 4).apply {
+            execSQL("INSERT INTO anime_items (title, position, listType, imageOffsetX, imageOffsetY) VALUES ('Test', 1, 'GENERAL', 0.5, 0.5)")
+            close()
+        }
+        helper.runMigrationsAndValidate(testDbName, 5, true, *allMigrations())
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate5To6() {
+        helper.createDatabase(testDbName, 5).apply {
+            execSQL("INSERT INTO anime_items (title, position, listType, imageOffsetX, imageOffsetY) VALUES ('Test', 1, 'GENERAL', 0.5, 0.5)")
+            close()
+        }
+        helper.runMigrationsAndValidate(testDbName, 6, true, *allMigrations())
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate6To7() {
+        helper.createDatabase(testDbName, 6).apply {
+            execSQL("INSERT INTO anime_items (title, position, listType, imageOffsetX, imageOffsetY, isOngoing) VALUES ('Test', 1, 'GENERAL', 0.5, 0.5, NULL)")
+            close()
+        }
+        helper.runMigrationsAndValidate(testDbName, 7, true, *allMigrations())
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate7To8() {
+        helper.createDatabase(testDbName, 7).apply {
+            execSQL("INSERT INTO anime_items (title, position, listType, imageOffsetX, imageOffsetY) VALUES ('Test', 1, 'GENERAL', 0.5, 0.5)")
+            close()
+        }
+        helper.runMigrationsAndValidate(testDbName, 8, true, *allMigrations())
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate8To9() {
+        helper.createDatabase(testDbName, 8).apply {
+            execSQL("INSERT INTO anime_items (title, position, listType, imageOffsetX, imageOffsetY) VALUES ('Test', 1, 'GENERAL', 0.5, 0.5)")
+            close()
+        }
+        helper.runMigrationsAndValidate(testDbName, 9, true, *allMigrations())
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate9To10() {
+        helper.createDatabase(testDbName, 9).apply {
+            execSQL("INSERT INTO anime_items (title, position, listType, imageOffsetX, imageOffsetY, malScore) VALUES ('Test', 1, 'GENERAL', 0.5, 0.5, 7.5)")
+            close()
+        }
+        helper.runMigrationsAndValidate(testDbName, 10, true, *allMigrations())
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate10To11() {
+        helper.createDatabase(testDbName, 10).apply {
+            // Insert real anime
+            execSQL("INSERT INTO anime_items (title, position, listType, imageOffsetX, imageOffsetY, isSeparator) VALUES ('Anime1', 1, 'GENERAL', 0.5, 0.5, 0)")
+            // Insert separator
+            execSQL("INSERT INTO anime_items (title, position, listType, imageOffsetX, imageOffsetY, isSeparator) VALUES ('SepA', 2, 'GENERAL', 0.5, 0.5, 1)")
+            execSQL("INSERT INTO anime_items (title, position, listType, imageOffsetX, imageOffsetY, isSeparator) VALUES ('Anime2', 3, 'GENERAL', 0.5, 0.5, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(testDbName, 11, true, *allMigrations())
+        // Verify anime is preserved in anime_items
+        val cursor = db.query("SELECT COUNT(*) FROM anime_items")
+        cursor.moveToFirst()
+        assert(cursor.getInt(0) == 2) { "Expected 2 anime items, got ${cursor.getInt(0)}" }
+        cursor.close()
+        // Verify separator was moved to tier_separators
+        val sepCursor = db.query("SELECT COUNT(*) FROM tier_separators")
+        sepCursor.moveToFirst()
+        assert(sepCursor.getInt(0) == 1) { "Expected 1 separator, got ${sepCursor.getInt(0)}" }
+        sepCursor.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrateAllFromV1ToLatest() {
+        helper.createDatabase(testDbName, 1).apply {
+            execSQL("INSERT INTO anime_items (title, position, listType) VALUES ('Test', 1, 'GENERAL')")
+            close()
+        }
+        helper.runMigrationsAndValidate(testDbName, AnimeDatabase.CURRENT_VERSION, true, *allMigrations())
+    }
+
+    private fun allMigrations() = AnimeDatabase.ALL_MIGRATIONS
+}

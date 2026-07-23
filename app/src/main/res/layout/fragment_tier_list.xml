@@ -13,4 +13,17 @@
         android:clipToPadding="false"
         android:paddingBottom="120dp" />
 
+    <TextView
+        android:id="@+id/tvEmpty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="@string/msg_tier_empty"
+        android:textAlignment="center"
+        android:textColor="@color/text_hint"
+        android:textSize="@dimen/text_body"
+        android:lineSpacingMultiplier="1.6"
+        android:padding="56dp"
+        android:visibility="gone" />
+
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

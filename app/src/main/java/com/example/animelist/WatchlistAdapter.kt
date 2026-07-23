@@ -6,6 +6,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -27,11 +29,9 @@ class WatchlistAdapter(
     private var draggingItem: AnimeItem? = null
     private var dragEnabled = true
 
-    // Kolor karty obliczany raz przy pierwszym bindowaniu i cachowany.
-    // ThemeManager.glassCardColor() robi resolveAttribute + getColor przy każdym
-    // wywołaniu — zbyt drogie przy każdym przewijaniu.
     private var cachedGlassCardColor: Int? = null
     private var cachedStrokeColor: Int? = null
+    private var cachedOngoingBadge: GradientDrawable? = null
 
     fun attachTouchHelper(helper: ItemTouchHelper) { touchHelper = helper }
     fun setDragEnabled(enabled: Boolean) { dragEnabled = enabled }
@@ -56,18 +56,17 @@ class WatchlistAdapter(
 
         holder.itemView.scaleX = 1f; holder.itemView.scaleY = 1f; holder.itemView.alpha = 1f
 
-        // Glassmorphism: frosted glass card — stylizuj tylko raz na ViewHolder
-        if (holder.card.tag == null) {
-            val ctx = holder.itemView.context
-            if (cachedGlassCardColor == null) {
-                cachedGlassCardColor = ThemeManager.glassCardColor(ctx)
-                cachedStrokeColor = androidx.core.content.ContextCompat.getColor(ctx, R.color.glass_stroke)
-            }
-            holder.card.cardElevation = 0f
-            holder.card.setCardBackgroundColor(cachedGlassCardColor!!)
-            holder.card.strokeColor = cachedStrokeColor!!
-            holder.card.tag = true
+        // Glassmorphism: frosted glass card. Apply on every bind — DragDropCallback.clearView
+        // overwrites the card colors after a drag, so a tag-based guard would let the
+        // drag-time stroke color stick around permanently. Lookups are cached per-adapter.
+        val ctx = holder.itemView.context
+        if (cachedGlassCardColor == null) {
+            cachedGlassCardColor = ThemeManager.glassCardColor(ctx)
+            cachedStrokeColor = androidx.core.content.ContextCompat.getColor(ctx, R.color.glass_stroke)
         }
+        holder.card.cardElevation = 0f
+        holder.card.setCardBackgroundColor(cachedGlassCardColor!!)
+        holder.card.strokeColor = cachedStrokeColor!!
 
         holder.number.text = (position + 1).toString()
         holder.number.setBackgroundResource(R.drawable.bg_badge_watchlist)
@@ -81,7 +80,7 @@ class WatchlistAdapter(
         when {
             item.isOngoing == true -> {
                 holder.ongoingBadge.text = buildEpisodeLabel(item) + scoreStr
-                holder.ongoingBadge.setBackgroundResource(R.drawable.bg_badge_ongoing)
+                holder.ongoingBadge.background = getOngoingBadge(holder.itemView.context)
                 holder.ongoingBadge.visibility = View.VISIBLE
             }
             item.isOngoing == false && hasData -> {
@@ -114,36 +113,32 @@ class WatchlistAdapter(
         }
     }
 
-    /**
-     * Builds the badge label for an ongoing anime.
-     * Shows "Ep X" or "Ep X / Y" when total is known, with duration when available.
-     */
+    private fun getOngoingBadge(ctx: android.content.Context): GradientDrawable {
+        return cachedOngoingBadge ?: run {
+            val accent = ThemeManager.primaryColorForTab(ctx, ListType.WATCHLIST)
+            val fill   = Color.argb(50,  Color.red(accent), Color.green(accent), Color.blue(accent))
+            val stroke = Color.argb(100, Color.red(accent), Color.green(accent), Color.blue(accent))
+            GradientDrawable().apply {
+                cornerRadius = ctx.resources.displayMetrics.density * 40
+                setColor(fill)
+                setStroke((ctx.resources.displayMetrics.density + 0.5f).toInt(), stroke)
+            }.also { cachedOngoingBadge = it }
+        }
+    }
+
     private fun buildEpisodeLabel(item: AnimeItem): String {
-        val aired  = item.episodesAired
-        val total  = item.totalEpisodes
-        val dur    = item.episodeDuration
+        val aired   = item.episodesAired
+        val total   = item.totalEpisodes
         val ongoing = item.isOngoing == true
 
-        val epPart = when {
-            ongoing && aired != null && total != null -> "▶ $aired / $total ep"
-            ongoing && aired != null                  -> "▶ $aired ep"
-            ongoing && total != null                  -> "▶ .../$total ep"
-            ongoing                                   -> "▶ NA BIEŻĄCO"
-            total != null                             -> "✓ $total ep"
-            else                                      -> "✓"
+        if (!ongoing) return "✓"
+
+        return when {
+            aired != null && total != null -> "▶ $aired/$total"
+            aired != null                  -> "▶ $aired"
+            total != null                  -> "▶ ?/$total"
+            else                           -> "▶ NA BIEŻĄCO"
         }
-
-        val timePart = if (dur != null && total != null) {
-            val mins = total * dur
-            val h = mins / 60; val m = mins % 60
-            if (h > 0) " · ${h}h${m}min" else " · ${m}min"
-        } else if (dur != null && aired != null) {
-            val mins = aired * dur
-            val h = mins / 60; val m = mins % 60
-            if (h > 0) " · ${h}h${m}min" else " · ${m}min"
-        } else ""
-
-        return "$epPart$timePart"
     }
 
     // ── DragDropAdapter ───────────────────────────────────────────────────────

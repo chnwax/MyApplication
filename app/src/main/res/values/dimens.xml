@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spacing scale -->
+    <dimen name="spacing_xs">4dp</dimen>
+    <dimen name="spacing_sm">8dp</dimen>
+    <dimen name="spacing_md">16dp</dimen>
+    <dimen name="spacing_lg">24dp</dimen>
+    <dimen name="spacing_xl">32dp</dimen>
+
+    <!-- Corner radii -->
+    <dimen name="corner_card">18dp</dimen>
+    <dimen name="corner_dialog">20dp</dimen>
+    <dimen name="corner_button">17dp</dimen>
+    <dimen name="corner_circle">20dp</dimen>
+
+    <!-- Text sizes -->
+    <dimen name="text_label">10sp</dimen>
+    <dimen name="text_caption">11sp</dimen>
+    <dimen name="text_body">14sp</dimen>
+    <dimen name="text_body_large">16sp</dimen>
+    <dimen name="text_title_sm">18sp</dimen>
+    <dimen name="text_title">22sp</dimen>
+    <dimen name="text_header">26sp</dimen>
+</resources>

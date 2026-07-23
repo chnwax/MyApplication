@@ -1,0 +1,146 @@
+﻿package com.example.animelist
+import dagger.hilt.android.AndroidEntryPoint
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
+import com.example.animelist.databinding.FragmentSettingsAnimeBinding
+import com.google.android.material.snackbar.Snackbar
+
+@AndroidEntryPoint
+class AnimeSettingsFragment : BaseSettingsFragment() {
+
+    private val viewModel: AnimeViewModel by activityViewModels()
+    private var _binding: FragmentSettingsAnimeBinding? = null
+    private val binding get() = _binding!!
+
+    private var generalItems: List<AnimeItem> = emptyList()
+    private var romanceItems: List<AnimeItem> = emptyList()
+    private var malItems: List<AnimeItem> = emptyList()
+    private lateinit var malSpinnerAdapter: ArrayAdapter<String>
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentSettingsAnimeBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        setupMalSection()
+        setupBackdropLimit()
+
+        viewModel.generalList.observe(viewLifecycleOwner) { generalItems = it; refreshMalSpinner() }
+        viewModel.romanceList.observe(viewLifecycleOwner) { romanceItems = it; refreshMalSpinner() }
+    }
+
+    private fun setupMalSection() {
+        val listTypeLabels = listOf("Ogólna", "Romans")
+        val listTypeAdapter = ArrayAdapter(requireContext(),
+            android.R.layout.simple_spinner_item, listTypeLabels)
+            .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        binding.spinnerListTypeMal.adapter = listTypeAdapter
+        binding.spinnerListTypeMal.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) = refreshMalSpinner()
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+
+        malSpinnerAdapter = ArrayAdapter(requireContext(),
+            android.R.layout.simple_spinner_item, mutableListOf<String>())
+        malSpinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        binding.spinnerAnimeItemMal.adapter = malSpinnerAdapter
+
+        binding.spinnerAnimeItemMal.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                binding.etMalId.setText(malItems.getOrNull(pos)?.malId?.toString() ?: "")
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+
+        binding.btnSaveMalId.setOnClickListener {
+            val item = malItems.getOrNull(binding.spinnerAnimeItemMal.selectedItemPosition) ?: return@setOnClickListener
+            val raw  = binding.etMalId.text?.toString()?.trim()
+            val malId = if (raw.isNullOrEmpty()) null else raw.toIntOrNull()
+            if (!raw.isNullOrEmpty() && malId == null) { snack("Nieprawidłowy MAL ID"); return@setOnClickListener }
+            viewModel.updateMalId(item, malId)
+            snack(if (malId != null) "MAL ID $malId zapisany — obraz zostanie odświeżony" else "MAL ID usunięty")
+        }
+
+        binding.btnAutoAssignMalIds.setOnClickListener {
+            binding.btnAutoAssignMalIds.isEnabled = false
+            binding.tvAutoAssignProgress.visibility = View.VISIBLE
+            binding.tvAutoAssignProgress.text = "Szukanie..."
+            viewModel.autoAssignMalIds(
+                onProgress = { current, total ->
+                    binding.tvAutoAssignProgress.text = "Przypisuję $current / $total..."
+                },
+                onResult = { assigned ->
+                    binding.btnAutoAssignMalIds.isEnabled = true
+                    binding.tvAutoAssignProgress.visibility = View.GONE
+                    snack("Przypisano MAL ID dla $assigned anime ✓")
+                    refreshMalSpinner()
+                }
+            )
+        }
+    }
+
+    private fun setupBackdropLimit() {
+        val prefs = requireContext()
+            .getSharedPreferences(AnimeAdapter.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        val savedLimit = prefs.getInt(AnimeAdapter.KEY_BACKDROP_LIMIT, AnimeAdapter.TOP_LIMIT_DEFAULT)
+        binding.etBackdropLimit.setText(savedLimit.toString())
+        binding.seekBarBackdropLimit.progress = savedLimit.coerceAtMost(50)
+        binding.tvBackdropLimitValue.text = savedLimit.toString()
+
+        binding.seekBarBackdropLimit.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                val v = progress.coerceAtLeast(1)
+                binding.tvBackdropLimitValue.text = v.toString()
+                if (fromUser) binding.etBackdropLimit.setText(v.toString())
+            }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+        })
+
+        binding.btnSaveBackdropLimit.setOnClickListener {
+            val raw = binding.etBackdropLimit.text?.toString()?.trim()
+            val newLimit = raw?.toIntOrNull()?.coerceAtLeast(1)
+            if (newLimit == null) { snack("Podaj poprawną liczbę"); return@setOnClickListener }
+            binding.seekBarBackdropLimit.progress = newLimit.coerceAtMost(50)
+            binding.tvBackdropLimitValue.text = newLimit.toString()
+            prefs.edit().putInt(AnimeAdapter.KEY_BACKDROP_LIMIT, newLimit).apply()
+            viewModel.fetchBackdropsUpTo(newLimit, ListType.GENERAL)
+            viewModel.fetchBackdropsUpTo(newLimit, ListType.ROMANCE)
+            snack("Limit tła ustawiony na $newLimit anime ✓")
+        }
+    }
+
+    private fun refreshMalSpinner() {
+        if (_binding == null) return
+        malItems = if (binding.spinnerListTypeMal.selectedItemPosition == 1) romanceItems else generalItems
+        val labels = malItems.map {
+            "#${it.position} ${it.title}${if (it.malId != null) " [ID:${it.malId}]" else ""}"
+        }
+        val prevPos = binding.spinnerAnimeItemMal.selectedItemPosition.coerceAtLeast(0)
+        malSpinnerAdapter.clear()
+        malSpinnerAdapter.addAll(labels)
+        binding.etMalId.setText(malItems.getOrNull(prevPos)?.malId?.toString() ?: "")
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding?.spinnerAnimeItemMal?.adapter = null
+        _binding?.spinnerListTypeMal?.onItemSelectedListener = null
+        _binding = null
+    }
+
+    private fun snack(msg: String) =
+        Snackbar.make(requireView(), msg, Snackbar.LENGTH_SHORT).show()
+}

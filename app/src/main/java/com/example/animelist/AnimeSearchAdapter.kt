@@ -5,14 +5,19 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.card.MaterialCardView
 import coil.load
 
 class AnimeSearchAdapter(
+    private val accent: Int,
     private val onSelected: (AnimeSearchResult) -> Unit
 ) : ListAdapter<AnimeSearchResult, AnimeSearchAdapter.VH>(Diff()) {
+
+    private var selectedId: Int? = null
 
     inner class VH(view: View) : RecyclerView.ViewHolder(view) {
         val poster:   ImageView = view.findViewById(R.id.ivPoster)
@@ -26,7 +31,13 @@ class AnimeSearchAdapter(
         init {
             itemView.setOnClickListener {
                 val pos = bindingAdapterPosition
-                if (pos != RecyclerView.NO_POSITION) onSelected(getItem(pos))
+                if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
+                val item = getItem(pos)
+                val prev = currentList.indexOfFirst { it.malId == selectedId }
+                selectedId = item.malId
+                notifyItemChanged(pos)
+                if (prev != -1 && prev != pos) notifyItemChanged(prev)
+                onSelected(item)
             }
         }
     }
@@ -36,6 +47,18 @@ class AnimeSearchAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = getItem(position)
+
+        // Selection highlight
+        val card = holder.itemView as MaterialCardView
+        val ctx = holder.itemView.context
+        val density = ctx.resources.displayMetrics.density
+        val selected = item.malId == selectedId
+        card.strokeColor = if (selected) accent else ThemeManager.glassStrokeColor(ctx)
+        card.strokeWidth = ((if (selected) 2 else 1) * density).toInt()
+        card.setCardBackgroundColor(
+            if (selected) ColorUtils.setAlphaComponent(accent, 38)
+            else ThemeManager.glassCardColor(ctx)
+        )
 
         holder.titleEn.text = item.titleEn.ifBlank { item.titleJp }
         holder.titleJp.text = item.titleJp.takeIf { it.isNotBlank() && it != item.titleEn } ?: ""

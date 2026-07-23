@@ -10,8 +10,8 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="ANIME"
-        android:textSize="10sp"
+        android:text="@string/label_anime_section"
+        android:textSize="@dimen/text_label"
         android:textColor="?attr/colorSecondary"
         android:textStyle="bold"
         android:letterSpacing="0.22"
@@ -20,8 +20,8 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Dodaj ręcznie"
-        android:textSize="22sp"
+        android:text="@string/title_dodaj_recznie"
+        android:textSize="@dimen/text_title"
         android:fontFamily="sans-serif-light"
         android:letterSpacing="-0.01"
         android:textColor="@color/text_primary"
@@ -95,7 +95,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:text="W trakcie emisji"
+        android:text="@string/label_w_trakcie_emisji"
         android:textColor="@color/text_secondary"
         android:buttonTint="?attr/colorSecondary" />
 

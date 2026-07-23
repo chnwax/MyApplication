@@ -1,13 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
--->
+<?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <!-- Exclude encrypted API keys (Gemini/Groq) — they're tied to the device's keystore
+         and won't decrypt on another device anyway, but excluding stops the ciphertext
+         from leaving the device entirely. -->
+    <exclude domain="sharedpref" path="anime_ai_secure.xml"/>
 </full-backup-content>

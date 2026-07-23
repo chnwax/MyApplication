@@ -19,7 +19,7 @@
         android:id="@+id/ivBackdrop"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:contentDescription="@null" />
+        android:importantForAccessibility="no" />
 
     <!-- Bottom-heavy gradient for text readability -->
     <View
@@ -45,7 +45,7 @@
         android:paddingTop="18dp"
         android:paddingBottom="44dp"
         android:textSize="28sp"
-        android:textColor="#FFF5EEE5"
+        android:textColor="@color/text_primary"
         android:fontFamily="serif"
         android:textStyle="bold"
         android:textAllCaps="true"
@@ -75,9 +75,9 @@
             android:layout_height="28dp"
             android:minWidth="36dp"
             android:gravity="center"
-            android:textSize="11sp"
+            android:textSize="@dimen/text_caption"
             android:textStyle="bold"
-            android:textColor="#FFF5EEE5"
+            android:textColor="@color/text_primary"
             android:fontFamily="sans-serif-medium"
             android:letterSpacing="0.04"
             android:paddingStart="10dp"
@@ -93,7 +93,7 @@
             android:textSize="9sp"
             android:textStyle="bold"
             android:fontFamily="sans-serif-medium"
-            android:textColor="#FFFFFFFF"
+            android:textColor="@color/text_primary"
             android:background="@drawable/bg_tier_badge"
             android:layout_marginStart="8dp"
             android:visibility="gone" />

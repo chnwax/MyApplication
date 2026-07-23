@@ -16,7 +16,7 @@
         android:id="@+id/ivGridCover"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:contentDescription="@null" />
+        android:importantForAccessibility="no" />
 
     <!-- Bottom gradient for title readability -->
     <View
@@ -34,9 +34,9 @@
         android:layout_gravity="top|start"
         android:layout_margin="8dp"
         android:gravity="center"
-        android:textSize="10sp"
+        android:textSize="@dimen/text_label"
         android:textStyle="bold"
-        android:textColor="#FFF5EEE5"
+        android:textColor="@color/text_primary"
         android:paddingStart="8dp"
         android:paddingEnd="8dp"
         android:background="@drawable/bg_position_badge" />
@@ -51,8 +51,8 @@
         android:paddingEnd="10dp"
         android:paddingBottom="8dp"
         android:paddingTop="4dp"
-        android:textSize="11sp"
-        android:textColor="#FFF5EEE5"
+        android:textSize="@dimen/text_caption"
+        android:textColor="@color/text_primary"
         android:fontFamily="sans-serif-medium"
         android:letterSpacing="-0.005"
         android:maxLines="2"

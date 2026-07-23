@@ -1,0 +1,345 @@
+SCROLL LAG ANALYSIS — AnimeApp
+Generated: 2026-04-28
+Methodology: full static code + layout analysis (systematic-debugging Phase 1–2)
+================================================================================
+
+SEVERITY LEGEND
+  [CRITICAL]   — Direct frame-drop cause, affects every scroll frame
+  [HIGH]       — Significant overhead per bind or per frame
+  [MEDIUM]     — Measurable overhead, easier to fix
+  [LOW]        — Minor GC pressure / correctness issue
+
+================================================================================
+ISSUE 1 [CRITICAL] — GPU OVERDRAW: full-size transparent layer in every normal card
+File: app/src/main/res/layout/item_anime.xml, lines 18–21
+================================================================================
+
+Every item_anime card contains:
+  <View
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:background="@drawable/bg_glass_overlay" />
+
+bg_glass_overlay is a linear gradient (#10E3DAD0 → #00E3DAD0 → #00000000).
+It covers the ENTIRE card and draws OVER the card background on every item.
+With 8–12 items visible at once, that is 8–12 extra full-width transparent
+gradient draws per frame. The GPU cannot skip them because they are alpha-blended.
+
+Effect: GPU overdraw of 2x on every normal item at all times, even with a
+fully opaque background. On mid-range devices this alone saturates the GPU
+budget for a 16ms frame.
+
+FIX: Remove this View from item_anime.xml entirely. The frosted-glass effect
+comes from the card's semi-transparent background color (colorGlassCard attr)
+applied in bindNormal(). The shimmer overlay adds no visible value on a card
+that is already semi-transparent.
+
+If the shimmer must stay, constrain it to the top 8–12dp of the card
+(android:layout_height="12dp") to reduce the overdraw area by ~90%.
+
+
+================================================================================
+ISSUE 2 [CRITICAL] — GPU OVERDRAW: 3 full-size layers on every backdrop (top) card
+File: app/src/main/res/layout/item_anime_top.xml
+================================================================================
+
+item_anime_top stacks three match_parent Views:
+  1. PannableImageView (bitmap, full card height 150dp)
+  2. <View background="bg_backdrop_gradient">  — semi-transparent gradient
+  3. <View id="glassOverlay" background="bg_glass_overlay"> — another gradient
+
+bg_backdrop_gradient: #00161412 → #70161412 → #F2100F0D  (opaque bottom half)
+bg_glass_overlay:     #10E3DAD0 → #00E3DAD0 → #00000000  (top shimmer)
+
+Three full-card-area draws per backdrop item. With topLimit=10 and 3–5 visible
+at a time, this is 9–15 extra large-surface GPU draws per frame.
+
+Combined with MaterialCardView clipToOutline=true (cardCornerRadius=20dp), each
+top card requires a hardware layer for the rounded-corner clip. The GPU must
+render the card contents to an off-screen buffer, apply the rounded-clip mask,
+then composite it back. With 3–5 top cards visible simultaneously, 3–5
+off-screen render targets are active per frame.
+
+FIX: Merge bg_backdrop_gradient and bg_glass_overlay into a single Drawable
+(LayerDrawable or a 4-stop GradientDrawable). Replace both overlay Views with
+one, halving the overdraw.
+
+Alternatively, use android:hardwareAccelerated and a custom Drawable that
+combines both gradients in one draw call.
+
+
+================================================================================
+ISSUE 3 [HIGH] — bindHeader() does O(n) linear scan of entire currentList per bind
+File: app/src/main/java/com/example/animelist/AnimeAdapter.kt, line 322
+================================================================================
+
+private fun bindHeader(holder: TierHeaderVH, header: TierRow.Header) {
+    ...
+    val count = currentList.count { it is TierRow.Item && it.anime.tierLabel == header.label }
+    holder.tvCount.text = "$count"
+}
+
+Every time a TierHeaderVH is bound (scrolled into view from the recycle pool),
+the adapter iterates the ENTIRE currentList to count items for that tier label.
+
+With a list of N items and K tier headers visible, this is O(N × K) work per
+full scroll pass through the list. For N=200 items and K=8 possible headers,
+each header bind costs up to 200 iterations. If a user scrolls quickly through
+the full list, every header re-bind (from the recycle pool) triggers this.
+
+FIX: Pre-compute tier counts once in buildRows() and store them in TierRow.Header:
+  data class Header(val label: String, val count: Int) : TierRow()
+
+In buildRows(), count items per tier while building the list. Then bindHeader()
+just reads header.count directly — O(1) instead of O(n).
+
+
+================================================================================
+ISSUE 4 [HIGH] — WatchlistFragment: setHasFixedSize(false)
+File: app/src/main/java/com/example/animelist/WatchlistFragment.kt, line 141
+================================================================================
+
+  binding.rvWatchlist.setHasFixedSize(false)
+
+TierListFragment and RomanceListFragment both use setHasFixedSize(true).
+WatchlistFragment uses false.
+
+With setHasFixedSize(false), RecyclerView calls requestLayout() after every
+adapter change, causing a full measure+layout pass of the RecyclerView and
+potentially its parent hierarchy. During smooth scroll with ongoing badge
+visibility changes or sort operations, this causes extra measure passes
+per frame.
+
+Since fragment_watchlist.xml places the RecyclerView as match_parent inside
+a CoordinatorLayout, the RecyclerView size never changes due to content — the
+same condition documented in TierListFragment's comment.
+
+FIX: Change to setHasFixedSize(true) in WatchlistFragment.
+
+
+================================================================================
+ISSUE 5 [HIGH] — RecycledViewPool view-type mismatch with ConcatAdapter isolateViewTypes
+Files: TierListFragment.kt lines 116–120, RomanceListFragment.kt lines 123–127
+================================================================================
+
+Both fragments configure a custom RecycledViewPool:
+  binding.rvMain.setRecycledViewPool(RecyclerView.RecycledViewPool().apply {
+      setMaxRecycledViews(1, 15)   // TYPE_TOP
+      setMaxRecycledViews(2, 20)   // TYPE_NORMAL
+  })
+
+But the ConcatAdapter is built with:
+  ConcatAdapter.Config.Builder().setIsolateViewTypes(true)
+
+With setIsolateViewTypes(true), ConcatAdapter remaps each child adapter's
+view types to globally unique integers. generalAdapter's TYPE_TOP=1 and
+TYPE_NORMAL=2 are remapped to different global integers by ConcatAdapter.
+The pool limits set for types 1 and 2 apply to the HeaderAdapters' view
+types, not to generalAdapter's items.
+
+Result: the actual view types used by backdrop (TOP) and normal (NORMAL) cards
+fall back to the default pool limit of 5 ViewHolders each. With topLimit=10+
+and fast scrolling, the pool runs out → new ViewHolders are inflated → layout
+inflation overhead per frame.
+
+FIX option A: Remove setRecycledViewPool() override entirely; let RecyclerView
+manage its own pool. ConcatAdapter with isolateViewTypes handles pool separation
+correctly with default limits.
+
+FIX option B: Use setIsolateViewTypes(false) in ConcatAdapter.Config — then
+view types ARE shared and the pool limits apply as intended. Note: this requires
+all child adapters to have non-overlapping view type integers, which they do
+(HeaderAdapter uses unique IDs, generalAdapter uses 1–4).
+
+FIX option C: Keep isolateViewTypes(true) but configure the pool AFTER the
+ConcatAdapter assigns global types:
+  - Observe ConcatAdapter.getItemViewType(position) for known positions to
+    determine the remapped global type values, then set pool limits on those.
+
+
+================================================================================
+ISSUE 6 [HIGH] — ThemeManager.sectionAccentDrawable() allocates new GradientDrawable per separator bind
+File: app/src/main/java/com/example/animelist/AnimeAdapter.kt, line 336
+     app/src/main/java/com/example/animelist/ThemeManager.kt, lines 113–120
+================================================================================
+
+private fun bindSeparator(holder: SeparatorVH, row: TierRow.Separator) {
+    ...
+    holder.viewAccent.background = ThemeManager.sectionAccentDrawable(ctx)
+}
+
+ThemeManager.sectionAccentDrawable() creates a new GradientDrawable on every
+call:
+  return GradientDrawable(
+      GradientDrawable.Orientation.BOTTOM_TOP,
+      intArrayOf(dim, primary)
+  ).apply { cornerRadius = 3f * ... }
+
+Every separator bind allocates a new GradientDrawable object. While separators
+are less frequent than normal items, GC pressure compounds with the other
+allocations.
+
+The same pattern exists in sectionAccentCyanDrawable().
+
+FIX: Cache a single GradientDrawable instance in AnimeAdapter (like
+cachedGlassCardColor). On theme change, invalidate the cache. A single
+reused drawable eliminates all allocations:
+  private var cachedSectionAccentDrawable: GradientDrawable? = null
+
+Or cache directly in ThemeManager keyed on theme ID.
+
+
+================================================================================
+ISSUE 7 [MEDIUM] — onResume() fires notifyItemRangeChanged for ALL items on every tab switch
+Files: TierListFragment.kt lines 168–178, RomanceListFragment.kt lines 173–183
+================================================================================
+
+override fun onResume() {
+    super.onResume()
+    val newLimit = readBackdropLimit()
+    if (generalAdapter.topLimit != newLimit) {
+        ...
+    } else {
+        generalAdapter.notifyItemRangeChanged(0, generalAdapter.itemCount, AnimeAdapter.PAYLOAD_OFFSET)
+    }
+}
+
+With ViewPager2 offscreenPageLimit=2 (MainActivity line 55), all 3 fragments
+are always alive. Every time the user switches back to a tab, onResume() fires
+and, if topLimit hasn't changed, broadcasts PAYLOAD_OFFSET to ALL items.
+
+For a list with 100 items, this calls onBindViewHolder(holder, pos, payloads)
+100 times for all currently-bound items. The payload handler calls
+setCropFocus() → applyMatrix() for each TopVH — a matrix computation per
+top item on every tab switch.
+
+Additionally, immediately after onViewCreated:
+  binding.rvMain.post {
+      generalAdapter.notifyItemRangeChanged(0, generalAdapter.itemCount, PAYLOAD_OFFSET)
+  }
+This runs AGAIN after the list is first displayed.
+
+FIX: Only notify crop-focus changes when imageOffsetX/Y actually differ from
+what the ViewHolder currently displays. Track last-applied offsets in TopVH
+and skip the notify if unchanged.
+
+Or: remove the blanket notifyItemRangeChanged in onResume() and only issue
+it after a crop operation is confirmed (via a ViewModel flag or an event).
+
+
+================================================================================
+ISSUE 8 [MEDIUM] — preloadBackdrops() creates a DB-update feedback loop
+Files: AnimeViewModel.kt lines 53–58, 66–87; AnimeRepository.kt lines 128–157
+================================================================================
+
+init {
+    viewModelScope.launch(Dispatchers.IO) {
+        repo.observeGeneral().collect { items -> preloadBackdrops(items) }
+    }
+    viewModelScope.launch(Dispatchers.IO) {
+        repo.observeRomance().collect { items -> preloadBackdrops(items) }
+    }
+}
+
+observeGeneral() is a Room Flow. It emits on EVERY database write, including:
+  - dao.updateLocalImagePath() called inside fetchMissingBackdrops()
+  - dao.updateBackdropUrl() called in the same function
+
+fetchMissingBackdrops() is called after reorderList, addAnime, removeAnime,
+and importFromText. Each batch writes to the DB 2–4 times → each write emits
+on the Flow → preloadBackdrops() re-runs → iterates ALL items → BackdropCache
+lookups × N.
+
+This loop runs entirely on Dispatchers.IO and does not directly block the main
+thread. However:
+  1. It runs concurrently with the main scroll thread, competing for CPU
+  2. The forEach loop with string concatenation (src.toString()) allocates
+     strings for every item on every emission, increasing GC pressure
+  3. On weaker devices, IO + main thread competition causes dropped frames
+
+FIX: Debounce the collector (e.g., 500ms) so rapid DB writes from
+fetchMissingBackdrops don't re-trigger preloadBackdrops on every individual
+row update. Use kotlinx.coroutines.flow.debounce(500):
+  repo.observeGeneral().debounce(500L).collect { items -> preloadBackdrops(items) }
+
+
+================================================================================
+ISSUE 9 [MEDIUM] — DragDropCallback.clearView() calls ThemeManager.glassCardColor() on every animation frame
+File: app/src/main/java/com/example/animelist/DragDropCallback.kt, line 94
+================================================================================
+
+override fun clearView(...) {
+    ...
+    v.setCardBackgroundColor(ThemeManager.glassCardColor(v.context))
+}
+
+clearView() is called after each intermediate onMove() animation frame during
+a drag gesture, not just at drop. ThemeManager.glassCardColor() is NOT cached
+in ThemeManager (unlike primaryColor). It does a full resolveAttribute() call:
+  context.theme.resolveAttribute(R.attr.colorGlassCard, typedValue, true)
+
+This means during every drag-move animation frame, a TypedValue allocation +
+resolveAttribute call runs on the main thread. During a multi-position drag
+at 60fps, this is 60+ resolveAttribute calls per second.
+
+FIX: Cache the glassCardColor result in ThemeManager (add @Volatile cachedGlassCard,
+invalidated in invalidateColorCache()), mirroring how primaryColor is cached.
+Or cache it locally in DragDropCallback's companion object, invalidated on
+theme change.
+
+
+================================================================================
+ISSUE 10 [LOW] — saveAutoBackup() serializes all lists after every mutation
+File: app/src/main/java/com/example/animelist/AnimeViewModel.kt, lines 385–391
+================================================================================
+
+Every operation (reorderList, addAnime, removeAnime, renameAnime, updateTierLabel,
+importFromText, etc.) calls saveAutoBackup() after completion. saveAutoBackup()
+calls serializeAll() which runs:
+  dao.getByType(GENERAL) + dao.getByType(ROMANCE) + dao.getByType(WATCHLIST)
+  → JSONArray construction for all items
+  → file.writeText() to external storage
+
+This runs on Dispatchers.IO and doesn't block the main thread directly.
+However, it competes with fetchMissingBackdrops() and preloadBackdrops() for
+IO coroutine workers. On constrained devices all IO coroutines share a small
+thread pool, so one heavy backup can delay other IO work.
+
+FIX: Debounce saveAutoBackup() — accumulate changes and write at most once
+every 5 seconds, not after every individual mutation.
+
+
+================================================================================
+SUMMARY TABLE
+================================================================================
+
+#  | Severity  | Location                                      | Issue
+---|-----------|-----------------------------------------------|------------------------------
+1  | CRITICAL  | item_anime.xml:18                             | Full-card bg_glass_overlay overdraw on every normal item
+2  | CRITICAL  | item_anime_top.xml                            | 3 stacked full-size layers per backdrop card + clipToOutline hardware compositing
+3  | HIGH      | AnimeAdapter.kt:322                           | O(n) linear scan inside bindHeader() per header bind
+4  | HIGH      | WatchlistFragment.kt:141                      | setHasFixedSize(false) causes extra measure passes
+5  | HIGH      | TierListFragment.kt:116, RomanceListFragment.kt:123 | RecycledViewPool type mismatch with ConcatAdapter isolateViewTypes
+6  | HIGH      | AnimeAdapter.kt:336 / ThemeManager.kt:113     | New GradientDrawable allocated every separator bind
+7  | MEDIUM    | TierListFragment.kt:168, RomanceListFragment.kt:173 | notifyItemRangeChanged ALL items on every tab switch
+8  | MEDIUM    | AnimeViewModel.kt:53–58                       | preloadBackdrops() feedback loop on every DB write
+9  | MEDIUM    | DragDropCallback.kt:94                        | glassCardColor() resolveAttribute on every drag animation frame
+10 | LOW       | AnimeViewModel.kt:385                         | saveAutoBackup() disk write after every mutation
+
+================================================================================
+PRIORITY FIX ORDER (best ROI / lowest risk first)
+================================================================================
+
+1. Remove/shrink bg_glass_overlay View in item_anime.xml          (CRITICAL, 1-line fix)
+2. setHasFixedSize(true) in WatchlistFragment                     (HIGH,     1-line fix)
+3. Pre-compute header counts in buildRows() → TierRow.Header      (HIGH,     ~10 lines)
+4. Cache ThemeManager.glassCardColor() / sectionAccentDrawable()  (HIGH,     ~5 lines each)
+5. Fix/remove RecycledViewPool configuration                       (HIGH,     ~5 lines)
+6. Merge bg_backdrop_gradient + bg_glass_overlay in item_anime_top.xml (CRITICAL, layout)
+7. Debounce preloadBackdrops() collector                           (MEDIUM,   1 line)
+8. Remove blanket notifyItemRangeChanged in onResume()             (MEDIUM,   ~5 lines)
+9. Debounce saveAutoBackup()                                       (LOW,      ~10 lines)
+
+================================================================================
+END OF ANALYSIS
+================================================================================

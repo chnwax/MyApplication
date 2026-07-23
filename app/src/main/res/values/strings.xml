@@ -6,4 +6,141 @@
     <string name="general_list">OGÓLNA</string>
     <string name="romance_list">ROMANS</string>
     <string name="romance_subtitle">Dusty rose &amp; tender stories</string>
+
+    <!-- Detail bottom sheet -->
+    <string name="label_opis">Opis</string>
+    <string name="label_gdzie_ogladac">Gdzie oglądać</string>
+    <string name="msg_brak_streaming">Brak informacji o streamingu</string>
+
+    <!-- Empty state messages -->
+    <string name="msg_watchlist_empty">Lista pusta\nDodaj anime do obejrzenia!</string>
+    <string name="msg_tier_empty">Lista pusta\nDodaj anime do listy ogólnej!</string>
+    <string name="msg_romance_empty">Lista pusta\nDodaj anime romantyczne!</string>
+
+    <!-- Import dialog -->
+    <string name="label_import_section">IMPORT</string>
+    <string name="action_wklej_liste">Wklej listę</string>
+    <string name="msg_import_hint">Każdy tytuł w nowej linii</string>
+    <string name="hint_import_text">Np.: Attack on Titan\nNaruto\nDeath Note</string>
+    <string name="label_dodaj_do_listy">DODAJ DO LISTY</string>
+    <string name="action_ogolna">Ogólna</string>
+    <string name="action_romans">Romans</string>
+
+    <!-- AI Recommend screen -->
+    <string name="label_ai_section">AI</string>
+    <string name="cd_back">Wróć</string>
+    <string name="title_rekomendacje">Rekomendacje</string>
+    <string name="subtitle_ai_desc">Wyślij swoje tier listy i watchlistę do AI — dostaniesz spersonalizowane rekomendacje co obejrzeć jako następne.</string>
+    <string name="label_klucz_api">KLUCZ API</string>
+    <string name="label_klucz_api_gemini">Klucz API Gemini</string>
+    <string name="msg_gemini_info">Gemini jest darmowe. Wejdź na aistudio.google.com → Get API Key. Klucz jest zapisany lokalnie tylko na Twoim urządzeniu.</string>
+    <string name="action_zapisz_klucz">Zapisz klucz</string>
+    <string name="action_zmien">Zmień</string>
+    <string name="label_ile_rekomendacji">Ile rekomendacji?</string>
+    <string name="action_zapytaj_ai">Zapytaj AI</string>
+
+    <!-- Add manual dialog -->
+    <string name="label_anime_section">ANIME</string>
+    <string name="title_dodaj_recznie">Dodaj ręcznie</string>
+    <string name="hint_tytul_anime">Tytuł anime</string>
+    <string name="hint_liczba_odc">Liczba odc.</string>
+    <string name="hint_czas_min_ep">Czas (min/ep)</string>
+    <string name="label_w_trakcie_emisji">W trakcie emisji</string>
+
+    <!-- Add anime dialog -->
+    <string name="label_dodaj_anime">DODAJ ANIME</string>
+    <string name="title_nowy_wpis">Nowy wpis</string>
+    <string name="hint_pozycja_puste">Pozycja (puste = na końcu)</string>
+    <string name="label_lista">LISTA</string>
+
+    <!-- Search dialog -->
+    <string name="hint_tytul_anime_search">Tytuł anime...</string>
+    <string name="action_szukaj">Szukaj</string>
+    <string name="hint_pozycja_np">Pozycja (np. 15)</string>
+    <string name="hint_pozycja_helper">Puste = koniec listy</string>
+    <string name="msg_pozycja_desc">Wstaw na konkretne miejsce. Aktualne anime na tej pozycji zjadą w dół.</string>
+
+    <!-- Navigation / activity_main -->
+    <string name="cd_lista_ogolna">Lista ogólna</string>
+    <string name="cd_lista_romans">Lista romans</string>
+    <string name="cd_scroll_top">Wróć na górę</string>
+
+    <!-- Section headers -->
+    <string name="label_sekcja">SEKCJA</string>
+    <string name="cd_szukaj_na_liscie">Szukaj na liście</string>
+    <string name="cd_przewin_do_sekcji">Przewiń do sekcji</string>
+
+    <!-- Item anime -->
+    <string name="label_na_biezaco">NA BIEŻĄCO</string>
+    <string name="cd_przeciagnij">Przeciągnij aby zmienić kolejność</string>
+    <string name="cd_usun">Usuń</string>
+
+    <!-- Settings -->
+    <string name="label_ustawienia">USTAWIENIA</string>
+    <string name="title_backup">Backup</string>
+    <string name="action_historia">Historia</string>
+    <string name="action_zdjecia">Zdjęcia</string>
+    <string name="action_anime_tab">Anime</string>
+    <string name="action_dane">Dane</string>
+    <string name="action_motyw">Motyw</string>
+    <string name="action_ai_prompts_tab">AI</string>
+    <string name="label_backup_section">BACKUP</string>
+    <string name="msg_backup_desc">Zapisz wszystkie listy anime do pliku JSON.</string>
+    <string name="action_eksportuj_backup">Eksportuj backup</string>
+    <string name="msg_przywrocenie_warning">Przywrócenie nadpisze obecne listy.</string>
+    <string name="action_przywroc_backup">Przywróć z backupu</string>
+    <string name="label_zarzadzanie_listami">ZARZĄDZANIE LISTAMI</string>
+    <string name="msg_usun_liste_desc">Usuń wszystkie anime z wybranej listy. Tego nie można cofnąć.</string>
+    <string name="action_clear_watchlist_short">Watch</string>
+    <string name="label_historia_zmian">HISTORIA ZMIAN</string>
+    <string name="action_wyczysc">Wyczyść</string>
+    <string name="msg_brak_historii">Brak historii zmian.</string>
+    <string name="label_kadrowanie_tla">KADROWANIE TŁA KART</string>
+    <string name="msg_kadrowanie_desc">Przeciągnij obraz aby wybrać kadr. Złota ramka = to co widać na karcie.</string>
+    <string name="label_podglad_karty">Podgląd karty (1:1)</string>
+    <string name="action_zapisz_kadr">Zapisz kadr</string>
+    <string name="action_resetuj">Resetuj</string>
+    <string name="label_okladki_z_mal">OKŁADKI Z MAL</string>
+    <string name="msg_okladki_desc">Wybierz anime i pobierz dostępne okładki z MyAnimeList.</string>
+    <string name="action_pobierz_okladki">Pobierz okładki z MAL</string>
+    <string name="label_wybrana_okladka">Wybrana okładka:</string>
+    <string name="action_ustaw_jako_tlo">Ustaw jako tło</string>
+    <string name="label_limit_tla">LIMIT TŁA KART</string>
+    <string name="msg_limit_tla_desc">Pierwsze N anime na liście pokazuje duże tło z obrazem (ładowane z MAL).</string>
+    <string name="hint_recznie_wpisz_limit">Ręcznie wpisz limit</string>
+    <string name="action_zapisz_limit">Zapisz limit</string>
+    <string name="label_mal_id">MAL ID ANIME</string>
+    <string name="msg_mal_id_desc">Przypisz MAL ID do anime — używane do pobierania obrazów i danych.</string>
+    <string name="hint_mal_id">MAL ID (np. 19 = Monster)</string>
+    <string name="action_zapisz_mal_id">Zapisz i odśwież obraz</string>
+    <string name="label_auto_assign">Auto-przypisz MAL ID</string>
+    <string name="msg_auto_assign_desc">Automatycznie wyszukuje i przypisuje MAL ID dla wszystkich anime bez ID (na podstawie tytułu).</string>
+    <string name="action_uruchom_auto">Uruchom auto-przypisanie</string>
+    <string name="label_total_export">PEŁNY EKSPORT</string>
+    <string name="msg_total_export_desc">Eksportuje wszystko: anime, zdjęcia, pozycje kadrów, klucze API, motywy i prompty. Format: plik ZIP.</string>
+    <string name="action_total_export">Pełny eksport (ZIP)</string>
+    <string name="action_total_import">Przywróć z pełnego eksportu (ZIP)</string>
+    <string name="label_statusy_emisji">STATUSY EMISJI</string>
+    <string name="msg_statusy_desc">Odpytuje Jikan API i aktualizuje liczbę odcinków i status emisji dla wszystkich anime z watchlisty.</string>
+    <string name="action_odswiez_statusy_watchlisty">Odśwież statusy watchlisty</string>
+    <string name="label_oceny_mal">OCENY MAL</string>
+    <string name="msg_oceny_desc">Pobiera aktualne oceny MAL dla wszystkich anime z watchlisty. Potrzebny MAL ID.</string>
+    <string name="action_pobierz_oceny">Pobierz oceny MAL</string>
+    <string name="label_czas_ogladania">CZAS OGLĄDANIA</string>
+    <string name="msg_czas_desc">Sumuje czas trwania wszystkich odcinków ze wszystkich list (wymaga MAL ID i danych o odcinkach).</string>
+    <string name="action_oblicz_czas">Oblicz łączny czas</string>
+    <string name="label_per_anime">PER ANIME</string>
+    <string name="label_motyw_kolorystyczny">MOTYW KOLORYSTYCZNY</string>
+    <string name="msg_motyw_desc">Wybierz paletę kolorów dla całej aplikacji. Zmiana przeładowuje widok.</string>
+
+    <!-- List headers -->
+    <string name="title_tier_list">Tier List</string>
+    <string name="title_romans_header">Romans</string>
+    <string name="cd_dodaj_anime">Dodaj anime</string>
+    <string name="cd_ustawienia">Ustawienia</string>
+    <string name="cd_wiecej_opcji">Więcej opcji</string>
+    <string name="action_statusy">Statusy</string>
+    <string name="cd_odswiez_statusy">Odśwież statusy</string>
+    <string name="cd_rekomendacje_ai">Rekomendacje AI</string>
+    <string name="cd_sortuj_liste">Sortuj listę</string>
 </resources>

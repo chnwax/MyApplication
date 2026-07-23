@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="22dp"
+    android:paddingEnd="14dp"
+    android:paddingTop="24dp"
+    android:paddingBottom="20dp">
+
+    <View
+        android:id="@+id/viewAccentBar"
+        android:layout_width="3dp"
+        android:layout_height="44dp"
+        android:background="?attr/colorPrimary"
+        android:layout_marginEnd="14dp" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tvTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textSize="@dimen/text_header"
+            android:fontFamily="sans-serif-light"
+            android:letterSpacing="-0.02"
+            android:textColor="@color/text_primary" />
+
+        <TextView
+            android:id="@+id/tvCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="0 anime"
+            android:textSize="@dimen/text_caption"
+            android:textColor="?attr/colorPrimary"
+            android:alpha="0.85"
+            android:fontFamily="sans-serif-light"
+            android:layout_marginTop="1dp" />
+
+    </LinearLayout>
+
+    <!-- + Dodaj -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnAdd"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:text=""
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        android:backgroundTint="?attr/colorPrimary"
+        android:textColor="@color/bg_deep"
+        android:layout_marginEnd="8dp"
+        android:contentDescription="@string/cd_dodaj_anime"
+        style="@style/Button.AnimeApp.Primary"
+        app:cornerRadius="@dimen/corner_circle"
+        app:icon="@drawable/ic_add_24"
+        app:iconSize="20dp"
+        app:iconPadding="0dp"
+        app:iconGravity="textStart" />
+
+    <!-- ⚙ Ustawienia -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnImport"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:text=""
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        android:layout_marginEnd="6dp"
+        android:contentDescription="@string/cd_ustawienia"
+        style="@style/Button.AnimeApp.Ghost"
+        app:cornerRadius="@dimen/corner_card"
+        app:icon="@drawable/ic_settings_24"
+        app:iconSize="18dp"
+        app:iconPadding="0dp"
+        app:iconGravity="textStart" />
+
+    <!-- ⋮ popup menu -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnCopy"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:text=""
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        android:contentDescription="@string/cd_wiecej_opcji"
+        style="@style/Button.AnimeApp.Ghost"
+        app:cornerRadius="@dimen/corner_card"
+        app:icon="@drawable/ic_more_vert_24"
+        app:iconSize="18dp"
+        app:iconPadding="0dp"
+        app:iconGravity="textStart" />
+
+</LinearLayout>

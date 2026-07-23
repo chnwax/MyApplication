@@ -13,3 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
+# module build dirs — must be excluded
+**/build/
+/app/build/
+.kotlin/
+# signing secrets — do NOT push keystores/keys
+*.jks
+*.keystore
+keystore.properties

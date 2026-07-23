@@ -33,6 +33,7 @@
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:background="@drawable/bg_bottom_nav"
+        android:alpha="0.8"
         android:paddingStart="8dp"
         android:paddingEnd="8dp"
         android:elevation="10dp"
@@ -50,6 +51,7 @@
             android:gravity="center"
             android:clickable="true"
             android:focusable="true"
+            android:contentDescription="@string/cd_lista_ogolna"
             android:background="?attr/selectableItemBackgroundBorderless">
 
             <ImageView
@@ -57,7 +59,7 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_tab_general"
-                android:contentDescription="@null"
+                android:importantForAccessibility="no"
                 app:tint="?attr/colorPrimary" />
 
             <View
@@ -78,6 +80,7 @@
             android:gravity="center"
             android:clickable="true"
             android:focusable="true"
+            android:contentDescription="@string/cd_lista_romans"
             android:background="?attr/selectableItemBackgroundBorderless">
 
             <ImageView
@@ -85,7 +88,7 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_tab_romance"
-                android:contentDescription="@null"
+                android:importantForAccessibility="no"
                 app:tint="?attr/colorPrimary"
                 android:alpha="0.3" />
 
@@ -107,6 +110,7 @@
             android:gravity="center"
             android:clickable="true"
             android:focusable="true"
+            android:contentDescription="@string/watchlist_title"
             android:background="?attr/selectableItemBackgroundBorderless">
 
             <ImageView
@@ -114,7 +118,7 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_tab_watchlist"
-                android:contentDescription="@null"
+                android:importantForAccessibility="no"
                 app:tint="?attr/colorPrimary"
                 android:alpha="0.3" />
 
@@ -138,8 +142,9 @@
         android:scaleY="-1"
         android:padding="17dp"
         android:background="@drawable/bg_bottom_nav"
+        android:alpha="0.8"
         android:elevation="10dp"
-        android:contentDescription="Wróć na górę"
+        android:contentDescription="@string/cd_scroll_top"
         android:clickable="true"
         android:focusable="true"
         android:visibility="invisible"

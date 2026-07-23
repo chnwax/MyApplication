@@ -2,20 +2,23 @@ package com.example.animelist
 
 import android.os.Bundle
 import android.view.View
-import android.view.animation.AnimationUtils
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.viewpager2.widget.ViewPager2
 import com.example.animelist.databinding.ActivityMainBinding
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     val viewModel: AnimeViewModel by viewModels()
 
     lateinit var settingsFragment: SettingsFragment
+    lateinit var aiRecommendFragment: AiRecommendFragment
     var isSettingsVisible = false   // public so fragments can check
+    var isAiVisible = false
 
     // Callback registered by the active fragment to scroll its list to top
     var onScrollTopRequested: (() -> Unit)? = null
@@ -29,8 +32,9 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this) {
             when {
-                supportFragmentManager.findFragmentByTag("ai_recommend")?.isAdded == true -> hideAiRecommend()
-                isSettingsVisible -> hideSettings()
+                isAiVisible                              -> hideAiRecommend()
+                isSettingsVisible && settingsFragment.handleBack() -> { /* nav drawer closed */ }
+                isSettingsVisible                        -> hideSettings()
                 else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
             }
         }
@@ -43,7 +47,20 @@ class MainActivity : AppCompatActivity() {
                     .commit()
             }
 
-        if (savedInstanceState?.getBoolean("settings_visible", false) == true) {
+        aiRecommendFragment = supportFragmentManager.findFragmentByTag("ai_recommend") as? AiRecommendFragment
+            ?: AiRecommendFragment().also {
+                supportFragmentManager.beginTransaction()
+                    .add(R.id.settingsContainer, it, "ai_recommend")
+                    .hide(it)
+                    .commit()
+            }
+
+        if (savedInstanceState?.getBoolean("ai_visible", false) == true) {
+            binding.viewPager.visibility = View.GONE
+            binding.tabIndicatorBar.visibility = View.GONE
+            binding.settingsContainer.visibility = View.VISIBLE
+            isAiVisible = true
+        } else if (savedInstanceState?.getBoolean("settings_visible", false) == true) {
             binding.viewPager.visibility = View.GONE
             binding.tabIndicatorBar.visibility = View.GONE
             binding.settingsContainer.visibility = View.VISIBLE
@@ -80,6 +97,7 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("settings_visible", isSettingsVisible)
+        outState.putBoolean("ai_visible", isAiVisible)
         outState.putInt("current_page", binding.viewPager.currentItem)
     }
 
@@ -92,7 +110,7 @@ class MainActivity : AppCompatActivity() {
         }
         btn.visibility = View.VISIBLE
         btn.alpha = 0f
-        btn.animate().alpha(1f).setDuration(200).start()
+        btn.animate().alpha(0.8f).setDuration(200).start()
     }
 
     fun hideScrollTopBtn() {
@@ -105,6 +123,7 @@ class MainActivity : AppCompatActivity() {
 
     fun switchToSettings(action: () -> Unit) {
         if (!isSettingsVisible) {
+            window.statusBarColor = COLOR_SETTINGS_STATUS_BAR
             binding.viewPager.visibility = View.GONE
             binding.tabIndicatorBar.visibility = View.GONE
             binding.btnScrollTop.visibility = View.INVISIBLE
@@ -116,40 +135,41 @@ class MainActivity : AppCompatActivity() {
         action()
     }
 
-    private fun hideSettings() {
+    fun hideSettings() {
         binding.viewPager.visibility = View.VISIBLE
         binding.tabIndicatorBar.visibility = View.VISIBLE
         binding.settingsContainer.visibility = View.GONE
         supportFragmentManager.beginTransaction().hide(settingsFragment).commit()
         isSettingsVisible = false
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
+        restoreTabStatusBar()
     }
 
     fun showAiRecommend() {
+        window.statusBarColor = COLOR_SETTINGS_STATUS_BAR
         binding.viewPager.visibility = View.GONE
         binding.tabIndicatorBar.visibility = View.GONE
         binding.btnScrollTop.visibility = View.INVISIBLE
         binding.settingsContainer.visibility = View.VISIBLE
-        val frag = supportFragmentManager.findFragmentByTag("ai_recommend") as? AiRecommendFragment
-            ?: AiRecommendFragment()
         supportFragmentManager.beginTransaction()
-            .replace(R.id.settingsContainer, frag, "ai_recommend")
+            .hide(settingsFragment)
+            .show(aiRecommendFragment)
             .commit()
+        isAiVisible = true
     }
 
     fun hideAiRecommend() {
         binding.viewPager.visibility = View.VISIBLE
         binding.tabIndicatorBar.visibility = View.VISIBLE
         binding.settingsContainer.visibility = View.GONE
-        supportFragmentManager.findFragmentByTag("ai_recommend")?.let {
-            supportFragmentManager.beginTransaction().remove(it).commit()
-        }
+        supportFragmentManager.beginTransaction().hide(aiRecommendFragment).commit()
+        isAiVisible = false
+        restoreTabStatusBar()
     }
 
     private fun updateTabIndicator(page: Int) {
+        val tab = when (page) { 0 -> ListType.GENERAL; 1 -> ListType.ROMANCE; else -> ListType.WATCHLIST }
+        window.statusBarColor = ThemeManager.bgDeepForTab(this, tab)
+
         val colorGeneral   = COLOR_TAB_GENERAL
         val colorRomance   = COLOR_TAB_ROMANCE
         val colorWatchlist = COLOR_TAB_WATCHLIST
@@ -170,10 +190,17 @@ class MainActivity : AppCompatActivity() {
         binding.barRomance.alpha   = if (page == 1) 0.9f else 0.0f
         binding.barWatchlist.alpha = if (page == 2) 0.9f else 0.0f
     }
+    private fun restoreTabStatusBar() {
+        val page = binding.viewPager.currentItem
+        val tab = when (page) { 0 -> ListType.GENERAL; 1 -> ListType.ROMANCE; else -> ListType.WATCHLIST }
+        window.statusBarColor = ThemeManager.bgDeepForTab(this, tab)
+    }
+
     companion object {
         private val COLOR_TAB_GENERAL   = android.graphics.Color.parseColor("#c9a86c")
         private val COLOR_TAB_ROMANCE   = android.graphics.Color.parseColor("#ffb7c5")
         private val COLOR_TAB_WATCHLIST = android.graphics.Color.parseColor("#7dd4de")
+        private val COLOR_SETTINGS_STATUS_BAR = android.graphics.Color.parseColor("#000000")
     }
 
 }

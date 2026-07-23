@@ -60,5 +60,5 @@ object ActionHistory {
         } catch (_: Exception) { emptyList() }
     }
 
-    fun formatTime(ts: Long): String = TIME_FMT.get()!!.format(Date(ts))
+    fun formatTime(ts: Long): String = checkNotNull(TIME_FMT.get()).format(Date(ts))
 }

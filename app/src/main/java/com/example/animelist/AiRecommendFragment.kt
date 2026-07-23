@@ -1,47 +1,71 @@
 package com.example.animelist
+import dagger.hilt.android.AndroidEntryPoint
 
 import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.fragment.app.viewModels
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKeys
 import com.example.animelist.databinding.FragmentAiRecommendBinding
-import kotlinx.coroutines.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import org.json.JSONArray
-import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.HttpURLConnection
-import java.net.URL
 
+@AndroidEntryPoint
 class AiRecommendFragment : Fragment() {
 
-    // ── Constants ─────────────────────────────────────────────────────────────
     companion object {
-        private const val PREFS_NAME = "anime_ai_prefs"
-        private const val KEY_GEMINI  = "gemini_api_key"
-        private val COUNTS = listOf(10, 15, 20)
-        val COLOR_AI = android.graphics.Color.parseColor("#a78bfa")  // violet — AI tab accent
+        const val PREFS_NAME         = "anime_ai_prefs"
+        const val KEY_GEMINI         = "gemini_api_key"
+        const val KEY_GROQ           = "groq_api_key"
+        const val KEY_CUSTOM_PROMPTS = "custom_prompts"
+        const val KEY_PROVIDER       = "preferred_provider"
+        private val COUNTS = listOf(5, 10, 15, 20)
     }
 
-    // ── Bindings & state ──────────────────────────────────────────────────────
     private var _binding: FragmentAiRecommendBinding? = null
     private val binding get() = _binding!!
-    private val vm: AnimeViewModel by activityViewModels()
-
-    // Fragment-scoped coroutine scope — cancelled in onDestroyView
-    private var scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val vm:    AnimeViewModel      by activityViewModels()
+    private val aiVM:  AiRecommendViewModel by viewModels()
 
     private var generalItems:   List<AnimeItem> = emptyList()
     private var romanceItems:   List<AnimeItem> = emptyList()
     private var watchlistItems: List<AnimeItem> = emptyList()
+    private var customPrompts: List<Pair<String, String>> = emptyList()
+    private val builtinPrompts = AiRepository.BUILTIN_PROMPTS
+    private var selectedPromptIndex = 0
+    private var isChatMode = false
 
-    // ── Lifecycle ─────────────────────────────────────────────────────────────
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
-    ): View {
+    private lateinit var promptSpinnerAdapter: android.widget.ArrayAdapter<String>
+
+    @Volatile private var securePrefsCache: android.content.SharedPreferences? = null
+    private val securePrefsLock = Any()
+
+    private fun getSecurePrefs(): android.content.SharedPreferences {
+        securePrefsCache?.let { return it }
+        return synchronized(securePrefsLock) {
+            securePrefsCache ?: EncryptedSharedPreferences.create(
+                "anime_ai_secure",
+                MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+                requireContext().applicationContext,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            ).also { securePrefsCache = it }
+        }
+    }
+
+    private fun getPrefs() =
+        requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentAiRecommendBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -49,242 +73,348 @@ class AiRecommendFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Recreate scope if we're returning to the fragment
-        if (!scope.isActive) scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-
-        // Observe lists
-        vm.generalList.observe(viewLifecycleOwner) { generalItems = it }
-        vm.romanceList.observe(viewLifecycleOwner) { romanceItems = it }
+        vm.generalList.observe(viewLifecycleOwner) { generalItems  = it; refreshCounts() }
+        vm.romanceList.observe(viewLifecycleOwner) { romanceItems  = it; refreshCounts() }
         vm.watchlist.observe(viewLifecycleOwner)   { watchlistItems = it; refreshCounts() }
 
-        // Count spinner
-        val spinnerAdapter = android.widget.ArrayAdapter(
-            requireContext(),
-            android.R.layout.simple_spinner_item,
-            COUNTS.map { "$it anime" }
-        ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-        binding.spinnerCount.adapter = spinnerAdapter
-
-        // Back button
-        binding.btnBack.setOnClickListener {
-            (activity as? MainActivity)?.hideAiRecommend()
+        aiVM.isLoading.observe(viewLifecycleOwner) { setLoading(it) }
+        aiVM.result.observe(viewLifecycleOwner) { res ->
+            res ?: return@observe
+            res.fold(
+                onSuccess = { items -> showResults(items) },
+                onFailure = { e    -> showError(friendlyError(e)) }
+            )
+        }
+        aiVM.isChatLoading.observe(viewLifecycleOwner) { setChatLoading(it) }
+        aiVM.chatResult.observe(viewLifecycleOwner) { res ->
+            res ?: return@observe
+            res.fold(
+                onSuccess = { text -> showChatResponse(text) },
+                onFailure = { e   -> showError(friendlyError(e)) }
+            )
         }
 
-        // Restore/show saved API key
-        val prefs = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val savedKey = prefs.getString(KEY_GEMINI, "") ?: ""
-        binding.etApiKey.setText(savedKey)
-        applyKeyState(savedKey.isNotBlank())
+        setupCountSpinner()
+        setupPromptSpinner()
+        setupProviderToggle()
+        setupSourceModeToggle()
+        setupWatchlistSwitch()
+        setupModeToggle()
+        setupButtons()
+        loadKeysAsync()
+        loadCustomPrompts()
+    }
 
-        // Listeners
-        binding.btnSaveKey.setOnClickListener {
-            val key = binding.etApiKey.text?.toString()?.trim() ?: ""
-            if (key.isEmpty()) {
-                binding.tvKeyError.visibility = View.VISIBLE
-                binding.tvKeyError.text = "Klucz nie może być pusty"
-                return@setOnClickListener
-            }
-            prefs.edit().putString(KEY_GEMINI, key).apply()
-            applyKeyState(true)
-        }
+    override fun onResume() {
+        super.onResume()
+        loadCustomPrompts()
+    }
 
-        binding.btnChangeKey.setOnClickListener {
-            applyKeyState(false)
-        }
-
-        binding.btnAsk.setOnClickListener {
-            val key = requireContext()
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_GEMINI, "") ?: ""
-            if (key.isBlank()) { applyKeyState(false); return@setOnClickListener }
-            val count = COUNTS[binding.spinnerCount.selectedItemPosition]
-            launchRecommendation(key, count)
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden) {
+            loadCustomPrompts()
+            val sp = securePrefsCache ?: return
+            if (_binding == null) return
+            applyKeyState((sp.getString(KEY_GEMINI, "") ?: "").isNotBlank() ||
+                          (sp.getString(KEY_GROQ,   "") ?: "").isNotBlank())
         }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        scope.cancel()
         _binding = null
+    }
+
+    // ── Setup helpers ─────────────────────────────────────────────────────────
+
+    private fun setupCountSpinner() {
+        val adapter = android.widget.ArrayAdapter(
+            requireContext(), android.R.layout.simple_spinner_item, COUNTS.map { "$it anime" }
+        ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        binding.spinnerCount.adapter = adapter
+        binding.spinnerCount.setSelection(1)
+    }
+
+    private fun setupPromptSpinner() {
+        promptSpinnerAdapter = android.widget.ArrayAdapter(
+            requireContext(), android.R.layout.simple_spinner_item, mutableListOf("Domyślny")
+        ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        binding.spinnerPrompt.adapter = promptSpinnerAdapter
+        binding.spinnerPrompt.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) { selectedPromptIndex = pos }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+    }
+
+    private fun setupProviderToggle() {
+        val saved = getPrefs().getString(KEY_PROVIDER, AiProvider.GROQ.name)
+        aiVM.aiProvider = runCatching { AiProvider.valueOf(saved ?: "") }.getOrDefault(AiProvider.GROQ)
+        binding.toggleProvider.check(
+            if (aiVM.aiProvider == AiProvider.GEMINI) R.id.btnProviderGemini else R.id.btnProviderGroq
+        )
+        binding.toggleProvider.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) {
+                aiVM.aiProvider = if (checkedId == R.id.btnProviderGemini) AiProvider.GEMINI else AiProvider.GROQ
+                getPrefs().edit().putString(KEY_PROVIDER, aiVM.aiProvider.name).apply()
+                refreshCounts()
+            }
+        }
+    }
+
+    private fun setupSourceModeToggle() {
+        binding.toggleSourceMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) {
+                aiVM.sourceMode = when (checkedId) {
+                    R.id.btnModeBoth    -> SourceMode.BOTH
+                    R.id.btnModeGeneral -> SourceMode.GENERAL
+                    R.id.btnModeRomance -> SourceMode.ROMANCE
+                    else                -> SourceMode.BOTH
+                }
+                refreshCounts()
+            }
+        }
+    }
+
+    private fun setupModeToggle() {
+        binding.toggleMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) {
+                isChatMode = checkedId == R.id.btnModeChat
+                applyChatMode(isChatMode)
+            }
+        }
+    }
+
+    private fun applyChatMode(chat: Boolean) {
+        binding.layoutRecommendOnlyOptions.visibility = if (chat) View.GONE  else View.VISIBLE
+        binding.layoutChatInput.visibility            = if (chat) View.VISIBLE else View.GONE
+        binding.btnAsk.visibility                     = if (chat) View.GONE  else View.VISIBLE
+        binding.btnChatAsk.visibility                 = if (chat) View.VISIBLE else View.GONE
+        binding.tvResultsHeader.visibility            = View.GONE
+        binding.llResults.removeAllViews()
+        binding.cardChatResponse.visibility           = View.GONE
+        binding.tvError.visibility                    = View.GONE
+    }
+
+    private fun setupWatchlistSwitch() {
+        binding.switchWatchlist.setOnCheckedChangeListener { _, isChecked ->
+            aiVM.includeWatchlist = isChecked
+            binding.tvWatchlistModeHint.text =
+                if (isChecked) "Poleca z listy do obejrzenia"
+                else "Proponuje nowe anime spoza list"
+            refreshCounts()
+        }
+    }
+
+    private fun setupButtons() {
+        binding.btnBack.setOnClickListener { (activity as? MainActivity)?.hideAiRecommend() }
+
+        binding.btnSaveKey.setOnClickListener {
+            val gemini = binding.etApiKey.text?.toString()?.trim() ?: ""
+            val groq   = binding.etGroqApiKey.text?.toString()?.trim() ?: ""
+            if (gemini.isEmpty() && groq.isEmpty()) {
+                binding.tvKeyError.visibility = View.VISIBLE
+                binding.tvKeyError.text = "Podaj przynajmniej jeden klucz"
+                return@setOnClickListener
+            }
+            getSecurePrefs().edit().putString(KEY_GEMINI, gemini).putString(KEY_GROQ, groq).apply()
+            applyKeyState(true)
+        }
+
+        binding.btnChangeKey.setOnClickListener { applyKeyState(false) }
+
+        binding.btnAsk.setOnClickListener {
+            val keys   = getSecurePrefs()
+            val groq   = keys.getString(KEY_GROQ,   "") ?: ""
+            val gemini = keys.getString(KEY_GEMINI, "") ?: ""
+            when (aiVM.aiProvider) {
+                AiProvider.GROQ   -> if (groq.isBlank())   { showError("Brak klucza Groq — ustaw go w sekcji klucza API"); return@setOnClickListener }
+                AiProvider.GEMINI -> if (gemini.isBlank()) { showError("Brak klucza Gemini — ustaw go w sekcji klucza API"); return@setOnClickListener }
+            }
+            val count    = COUNTS[binding.spinnerCount.selectedItemPosition]
+            val template = resolveTemplate()
+            binding.llResults.removeAllViews()
+            binding.tvResultsHeader.visibility = View.GONE
+            binding.tvError.visibility = View.GONE
+            aiVM.recommend(
+                groqKey       = groq.takeIf   { aiVM.aiProvider == AiProvider.GROQ   && it.isNotBlank() },
+                geminiKey     = gemini.takeIf { aiVM.aiProvider == AiProvider.GEMINI && it.isNotBlank() },
+                count         = count,
+                generalItems  = generalItems,
+                romanceItems  = romanceItems,
+                watchlistItems = watchlistItems,
+                customTemplate = template
+            )
+        }
+
+        binding.btnChatAsk.setOnClickListener {
+            val keys   = getSecurePrefs()
+            val groq   = keys.getString(KEY_GROQ,   "") ?: ""
+            val gemini = keys.getString(KEY_GEMINI, "") ?: ""
+            when (aiVM.aiProvider) {
+                AiProvider.GROQ   -> if (groq.isBlank())   { showError("Brak klucza Groq — ustaw go w sekcji klucza API"); return@setOnClickListener }
+                AiProvider.GEMINI -> if (gemini.isBlank()) { showError("Brak klucza Gemini — ustaw go w sekcji klucza API"); return@setOnClickListener }
+            }
+            val question = binding.etChatQuestion.text?.toString()?.trim() ?: ""
+            if (question.isBlank()) { showError("Wpisz pytanie"); return@setOnClickListener }
+            binding.cardChatResponse.visibility = View.GONE
+            binding.tvError.visibility = View.GONE
+            aiVM.askChat(
+                groqKey   = groq.takeIf   { aiVM.aiProvider == AiProvider.GROQ   && it.isNotBlank() },
+                geminiKey = gemini.takeIf { aiVM.aiProvider == AiProvider.GEMINI && it.isNotBlank() },
+                question  = question,
+                generalItems   = generalItems,
+                romanceItems   = romanceItems,
+                watchlistItems = watchlistItems
+            )
+        }
+    }
+
+    private fun loadKeysAsync() {
+        val appCtx = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val sp = withContext(Dispatchers.IO) {
+                securePrefsCache?.let { return@withContext it }
+                synchronized(securePrefsLock) {
+                    securePrefsCache ?: EncryptedSharedPreferences.create(
+                        "anime_ai_secure",
+                        MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+                        appCtx,
+                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                    ).also { securePrefsCache = it }
+                }
+            }
+            if (_binding == null) return@launch
+            binding.etApiKey.setText(sp.getString(KEY_GEMINI, "") ?: "")
+            binding.etGroqApiKey.setText(sp.getString(KEY_GROQ, "") ?: "")
+            applyKeyState((sp.getString(KEY_GEMINI, "") ?: "").isNotBlank() ||
+                          (sp.getString(KEY_GROQ,   "") ?: "").isNotBlank())
+        }
+    }
+
+    // ── Custom prompts ────────────────────────────────────────────────────────
+
+    private fun loadCustomPrompts() {
+        if (_binding == null) return
+        val json = getPrefs().getString(KEY_CUSTOM_PROMPTS, "[]") ?: "[]"
+        customPrompts = try {
+            val arr = JSONArray(json)
+            (0 until arr.length()).map { i ->
+                val obj = arr.getJSONObject(i)
+                obj.getString("name") to obj.getString("text")
+            }
+        } catch (_: Exception) { emptyList() }
+
+        val prevPos = selectedPromptIndex
+        promptSpinnerAdapter.clear()
+        promptSpinnerAdapter.add("Domyślny")
+        builtinPrompts.forEach { promptSpinnerAdapter.add("⚡ ${it.first}") }
+        customPrompts.forEach { promptSpinnerAdapter.add(it.first) }
+        val totalCount = 1 + builtinPrompts.size + customPrompts.size
+        val newPos = prevPos.coerceAtMost(totalCount - 1)
+        binding.spinnerPrompt.setSelection(newPos)
+        selectedPromptIndex = newPos
+    }
+
+    private fun resolveTemplate(): String? {
+        return when {
+            selectedPromptIndex == 0 -> null
+            selectedPromptIndex <= builtinPrompts.size -> builtinPrompts[selectedPromptIndex - 1].second
+            else -> customPrompts.getOrNull(selectedPromptIndex - builtinPrompts.size - 1)?.second
+        }
     }
 
     // ── Key UI state ──────────────────────────────────────────────────────────
 
-    /** Shows either the key entry form or the request UI depending on [hasKey]. */
     private fun applyKeyState(hasKey: Boolean) {
         binding.layoutApiKey.visibility  = if (hasKey) View.GONE    else View.VISIBLE
         binding.layoutRequest.visibility = if (hasKey) View.VISIBLE else View.GONE
         binding.tvKeyError.visibility = View.GONE
         if (hasKey) {
-            val key = requireContext()
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_GEMINI, "") ?: ""
-            val masked = if (key.length > 8)
-                key.take(4) + "••••••" + key.takeLast(4)
-            else "••••••••"
-            binding.tvKeyMasked.text = "🔑 $masked"
+            val sp     = getSecurePrefs()
+            val gemini = sp.getString(KEY_GEMINI, "") ?: ""
+            val groq   = sp.getString(KEY_GROQ,   "") ?: ""
+            val parts  = mutableListOf<String>()
+            if (groq.isNotBlank())   parts.add("⚡ Groq: " + maskKey(groq))
+            if (gemini.isNotBlank()) parts.add("✦ Gemini: " + maskKey(gemini))
+            binding.tvKeyMasked.text = parts.joinToString("  |  ")
+            binding.btnProviderGroq.isEnabled   = groq.isNotBlank()
+            binding.btnProviderGemini.isEnabled = gemini.isNotBlank()
+            if (aiVM.aiProvider == AiProvider.GROQ && groq.isBlank() && gemini.isNotBlank()) {
+                aiVM.aiProvider = AiProvider.GEMINI
+                binding.toggleProvider.check(R.id.btnProviderGemini)
+            } else if (aiVM.aiProvider == AiProvider.GEMINI && gemini.isBlank() && groq.isNotBlank()) {
+                aiVM.aiProvider = AiProvider.GROQ
+                binding.toggleProvider.check(R.id.btnProviderGroq)
+            }
         }
         refreshCounts()
     }
 
+    private fun maskKey(key: String) =
+        if (key.length > 8) key.take(4) + "••••" + key.takeLast(4) else "••••••••"
+
+    // ── Counts & validation ───────────────────────────────────────────────────
+
     private fun refreshCounts() {
         if (_binding == null) return
-        val wCount = watchlistItems.count { !it.isSeparator }
-        val gCount = generalItems.count   { !it.isSeparator }
-        val rCount = romanceItems.count   { !it.isSeparator }
-        binding.tvWatchlistCount.text =
-            "📋 Watchlista: $wCount  •  Ogólna: $gCount  •  Romans: $rCount"
-        binding.btnAsk.isEnabled = wCount > 0
-        if (wCount == 0 && binding.layoutRequest.visibility == View.VISIBLE) {
-            binding.tvError.visibility = View.VISIBLE
-            binding.tvError.text = "⚠️ Watchlista jest pusta — dodaj anime do obejrzenia, żeby AI mogło polecić."
+        val wCount = watchlistItems.size
+        val gCount = generalItems.size
+        val rCount = romanceItems.size
+        binding.tvWatchlistCount.text = "📋 Watchlista: $wCount  •  Ogólna: $gCount  •  Romans: $rCount"
+
+        val canGo = canAsk()
+        binding.btnAsk.isEnabled = canGo
+
+        if (!canGo && binding.layoutRequest.visibility == View.VISIBLE) {
+            val msg = when {
+                aiVM.includeWatchlist && wCount == 0 ->
+                    "⚠️ Watchlista jest pusta — dodaj anime do obejrzenia, żeby AI mogło polecić."
+                !aiVM.includeWatchlist && aiVM.sourceMode == SourceMode.BOTH && gCount == 0 && rCount == 0 ->
+                    "⚠️ Obie listy są puste."
+                !aiVM.includeWatchlist && aiVM.sourceMode == SourceMode.GENERAL && gCount == 0 ->
+                    "⚠️ Lista ogólna jest pusta."
+                !aiVM.includeWatchlist && aiVM.sourceMode == SourceMode.ROMANCE && rCount == 0 ->
+                    "⚠️ Lista romans jest pusta."
+                else -> ""
+            }
+            binding.tvError.visibility = if (msg.isNotEmpty()) View.VISIBLE else View.GONE
+            binding.tvError.text = msg
         } else {
-            if (binding.tvError.text.startsWith("⚠️")) {
-                binding.tvError.visibility = View.GONE
-            }
+            if (binding.tvError.text.startsWith("⚠️")) binding.tvError.visibility = View.GONE
         }
     }
 
-    // ── Recommendation flow ───────────────────────────────────────────────────
-
-    private fun launchRecommendation(apiKey: String, count: Int) {
-        setLoading(true)
-        binding.llResults.removeAllViews()
-        binding.tvResultsHeader.visibility = View.GONE
-        binding.tvError.visibility = View.GONE
-
-        scope.launch {
-            val prompt = buildPrompt(count)
-            val result = withContext(Dispatchers.IO) { callGeminiApi(apiKey, prompt) }
-            if (_binding == null) return@launch
-            setLoading(false)
-            result.fold(
-                onSuccess = { json -> showResults(json, count) },
-                onFailure = { e  -> showError(e.message ?: "Nieznany błąd") }
-            )
+    private fun canAsk(): Boolean {
+        val sp     = getSecurePrefs()
+        val hasKey = when (aiVM.aiProvider) {
+            AiProvider.GROQ   -> (sp.getString(KEY_GROQ,   "") ?: "").isNotBlank()
+            AiProvider.GEMINI -> (sp.getString(KEY_GEMINI, "") ?: "").isNotBlank()
         }
-    }
-
-    // ── Prompt builder ────────────────────────────────────────────────────────
-
-    private fun buildPrompt(topN: Int): String = buildString {
-        appendLine("Jesteś ekspertem od anime. Użytkownik ma swoje oceny w tier listach i chce wiedzieć, które anime z watchlisty powinien obejrzeć jako następne.")
-        appendLine()
-
-        // General tier list — separators excluded
-        appendLine("=== TIER LISTA OGÓLNA (od najlepszego) ===")
-        val generalByTier = generalItems
-            .filter { !it.isSeparator }
-            .sortedBy { it.position }
-            .groupBy { it.tierLabel?.uppercase() ?: "Bez tieru" }
-        val tierOrder = listOf("SSS","SS","S","A","B","C","D","E","F")
-        (tierOrder + generalByTier.keys.filter { it !in tierOrder }).distinct()
-            .forEach { tier ->
-                val items = generalByTier[tier] ?: return@forEach
-                appendLine("[$tier] ${items.joinToString(", ") { it.title }}")
-            }
-        appendLine()
-
-        // Romance tier list — separators excluded
-        appendLine("=== TIER LISTA ROMANS (od najlepszego) ===")
-        val romanceByTier = romanceItems
-            .filter { !it.isSeparator }
-            .sortedBy { it.position }
-            .groupBy { it.tierLabel?.uppercase() ?: "Bez tieru" }
-        (tierOrder + romanceByTier.keys.filter { it !in tierOrder }).distinct()
-            .forEach { tier ->
-                val items = romanceByTier[tier] ?: return@forEach
-                appendLine("[$tier] ${items.joinToString(", ") { it.title }}")
-            }
-        appendLine()
-
-        // Watchlist — separators excluded
-        appendLine("=== WATCHLISTA (anime do obejrzenia) ===")
-        watchlistItems.filter { !it.isSeparator }.forEach { appendLine("- ${it.title}") }
-        appendLine()
-
-        appendLine("Na podstawie gustu użytkownika wynikającego z obu tier list, wybierz TOP $topN anime z watchlisty, które najprawdopodobniej najbardziej mu się spodoba.")
-        appendLine("Weź pod uwagę: gatunki, klimat emocjonalny, styl narracji, mroczność vs lekkość, tempo akcji.")
-        appendLine("Jeśli watchlista ma mniej niż $topN tytułów, oceń wszystkie dostępne.")
-        appendLine()
-        appendLine("Odpowiedz WYŁĄCZNIE w formacie JSON — bez żadnego tekstu przed ani po, bez markdown:")
-        appendLine("""[{"rank":1,"title":"Dokładny tytuł z watchlisty","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu"},{"rank":2,...}]""")
-        appendLine()
-        appendLine("WAŻNE: tytuły muszą być DOKŁADNIE takie same jak na watchliście. Cała odpowiedź po polsku.")
-    }
-
-    // ── Gemini API call ───────────────────────────────────────────────────────
-
-    private fun callGeminiApi(apiKey: String, prompt: String): Result<String> = runCatching {
-        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey"
-        val conn = URL(endpoint).openConnection() as HttpURLConnection
-        conn.requestMethod = "POST"
-        conn.setRequestProperty("Content-Type", "application/json")
-        conn.doOutput = true
-        conn.connectTimeout = 30_000
-        conn.readTimeout    = 90_000
-
-        val body = JSONObject().apply {
-            put("contents", JSONArray().apply {
-                put(JSONObject().apply {
-                    put("parts", JSONArray().apply {
-                        put(JSONObject().apply { put("text", prompt) })
-                    })
-                })
-            })
-            put("generationConfig", JSONObject().apply {
-                put("temperature",    0.7)
-                put("maxOutputTokens", 8192)
-            })
-        }.toString()
-
-        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-
-        val httpCode = conn.responseCode
-        val rawResponse = if (httpCode == 200) {
-            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { it.readText() }
+        if (!hasKey) return false
+        return if (aiVM.includeWatchlist) {
+            watchlistItems.isNotEmpty()
         } else {
-            val errBody = runCatching {
-                BufferedReader(InputStreamReader(conn.errorStream ?: conn.inputStream, Charsets.UTF_8)).use { it.readText() }
-            }.getOrElse { "" }
-            val msg = runCatching { JSONObject(errBody).getJSONObject("error").getString("message") }.getOrElse { errBody.take(300) }
-            throw Exception("HTTP $httpCode: $msg")
+            when (aiVM.sourceMode) {
+                SourceMode.BOTH    -> generalItems.isNotEmpty() || romanceItems.isNotEmpty()
+                SourceMode.GENERAL -> generalItems.isNotEmpty()
+                SourceMode.ROMANCE -> romanceItems.isNotEmpty()
+            }
         }
-
-        // Extract text from Gemini response envelope
-        val text = JSONObject(rawResponse)
-            .getJSONArray("candidates")
-            .getJSONObject(0)
-            .getJSONObject("content")
-            .getJSONArray("parts")
-            .getJSONObject(0)
-            .getString("text")
-            .trim()
-            // Strip any markdown code fences the model might have added despite the prompt
-            .removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-
-        text
     }
 
     // ── Result rendering ──────────────────────────────────────────────────────
 
-    private fun showResults(jsonText: String, requestedCount: Int) {
+    private fun showResults(items: List<Pair<String, String>>) {
+        if (_binding == null) return
         val ctx     = requireContext()
         val density = resources.displayMetrics.density
 
-        val items: List<Pair<String, String>> = try {
-            val arr = JSONArray(jsonText)
-            (0 until arr.length()).map { i ->
-                val obj = arr.getJSONObject(i)
-                obj.getString("title") to obj.getString("reason")
-            }
-        } catch (e: Exception) {
-            showError("Błąd parsowania odpowiedzi AI.\n\n${e.message}\n\nOdpowiedź modelu:\n${jsonText.take(400)}")
-            return
-        }
-
         binding.tvResultsHeader.visibility = View.VISIBLE
-        binding.tvResultsHeader.text = "✨ Top ${items.size} rekomendacji z watchlisty"
+        binding.tvResultsHeader.text =
+            if (aiVM.includeWatchlist) "✨ Top ${items.size} rekomendacji z watchlisty"
+            else "✨ Top ${items.size} rekomendacji nowych anime"
         binding.llResults.removeAllViews()
 
         items.forEachIndexed { idx, (title, reason) ->
@@ -301,7 +431,6 @@ class AiRecommendFragment : Fragment() {
                     androidx.core.content.ContextCompat.getColor(ctx, R.color.glass_card_bg)
                 )
             }
-
             val row = android.widget.LinearLayout(ctx).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 setPadding(
@@ -309,53 +438,38 @@ class AiRecommendFragment : Fragment() {
                     (14 * density).toInt(), (12 * density).toInt()
                 )
             }
-
-            // Rank number
             val tvRank = android.widget.TextView(ctx).apply {
-                text      = "${idx + 1}"
-                textSize  = 20f
-                typeface  = android.graphics.Typeface.DEFAULT_BOLD
-                setTextColor(COLOR_AI)
-                gravity   = android.view.Gravity.CENTER_HORIZONTAL or android.view.Gravity.TOP
+                text     = "${idx + 1}"
+                textSize = 20f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(ThemeManager.primaryColor(ctx))
+                gravity  = android.view.Gravity.CENTER_HORIZONTAL or android.view.Gravity.TOP
                 layoutParams = android.widget.LinearLayout.LayoutParams(
-                    (38 * density).toInt(),
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    marginEnd = (10 * density).toInt()
-                    topMargin = (2  * density).toInt()
-                }
+                    (38 * density).toInt(), android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (10 * density).toInt(); topMargin = (2 * density).toInt() }
             }
-
-            // Title + reason column
             val col = android.widget.LinearLayout(ctx).apply {
                 orientation  = android.widget.LinearLayout.VERTICAL
                 layoutParams = android.widget.LinearLayout.LayoutParams(
                     0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f
                 )
             }
-
             val tvTitle = android.widget.TextView(ctx).apply {
                 text     = title
                 textSize = 14f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setTextColor(
-                    androidx.core.content.ContextCompat.getColor(ctx, R.color.text_primary)
-                )
+                setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.text_primary))
             }
-
             val tvReason = android.widget.TextView(ctx).apply {
                 text     = reason
                 textSize = 12.5f
-                setTextColor(
-                    androidx.core.content.ContextCompat.getColor(ctx, R.color.text_secondary)
-                )
+                setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.text_secondary))
                 setLineSpacing(0f, 1.4f)
                 layoutParams = android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { topMargin = (4 * density).toInt() }
             }
-
             col.addView(tvTitle)
             col.addView(tvReason)
             row.addView(tvRank)
@@ -364,24 +478,63 @@ class AiRecommendFragment : Fragment() {
             binding.llResults.addView(card)
         }
 
-        // Scroll to the results header
+        binding.scrollView.post {
+            if (_binding != null)
+                binding.scrollView.smoothScrollTo(0, binding.tvResultsHeader.top - (24 * density).toInt())
+        }
+    }
+
+    // ── Loading & error ───────────────────────────────────────────────────────
+
+    private fun setLoading(loading: Boolean) {
+        if (_binding == null) return
+        binding.btnAsk.isEnabled   = !loading && canAsk()
+        binding.btnAsk.text        = if (loading) "Pytam AI..." else "Zapytaj AI ✨"
+        binding.progressBar.visibility  = if (loading) View.VISIBLE else View.GONE
+        binding.spinnerCount.isEnabled  = !loading
+        binding.spinnerPrompt.isEnabled = !loading
+        binding.toggleProvider.isEnabled   = !loading
+        binding.toggleSourceMode.isEnabled = !loading
+        binding.switchWatchlist.isEnabled  = !loading
+    }
+
+    private fun setChatLoading(loading: Boolean) {
+        if (_binding == null) return
+        binding.btnChatAsk.isEnabled      = !loading
+        binding.btnChatAsk.text           = if (loading) "Pytam AI..." else "Zapytaj AI 💬"
+        binding.progressBar.visibility    = if (loading) View.VISIBLE else View.GONE
+        binding.etChatQuestion.isEnabled  = !loading
+        binding.toggleProvider.isEnabled  = !loading
+        binding.toggleSourceMode.isEnabled = !loading
+        binding.switchWatchlist.isEnabled  = !loading
+        binding.toggleMode.isEnabled       = !loading
+    }
+
+    private fun showChatResponse(text: String) {
+        if (_binding == null) return
+        binding.tvChatResponse.text       = text
+        binding.cardChatResponse.visibility = View.VISIBLE
         binding.scrollView.post {
             if (_binding != null) {
-                binding.scrollView.smoothScrollTo(0, binding.tvResultsHeader.top - (24 * density).toInt())
+                val density = resources.displayMetrics.density
+                binding.scrollView.smoothScrollTo(0, binding.cardChatResponse.top - (24 * density).toInt())
             }
         }
     }
 
-    // ── Loading state ─────────────────────────────────────────────────────────
-
-    private fun setLoading(loading: Boolean) {
-        binding.btnAsk.isEnabled = !loading && watchlistItems.isNotEmpty()
-        binding.btnAsk.text      = if (loading) "Pytam AI..." else "Zapytaj AI ✨"
-        binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
-        binding.spinnerCount.isEnabled = !loading
+    private fun friendlyError(e: Throwable): String {
+        val msg  = e.message ?: return "Nieznany błąd"
+        val code = Regex("HTTP (\\d{3})").find(msg)?.groupValues?.get(1)?.toIntOrNull()
+        return when (code) {
+            401              -> "Nieprawidłowy klucz API — sprawdź klucz w ustawieniach"
+            429              -> "Przekroczono limit zapytań — spróbuj za chwilę"
+            in 500..599      -> "Serwer AI niedostępny ($code) — spróbuj za chwilę"
+            else             -> msg.takeIf { it.isNotBlank() } ?: "Nieznany błąd"
+        }
     }
 
     private fun showError(msg: String) {
+        if (_binding == null) return
         binding.tvError.visibility = View.VISIBLE
         binding.tvError.text = "❌ $msg"
     }

@@ -3,7 +3,7 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#F21E1C19" />
+            <solid android:color="?attr/colorBgSurface" />
             <stroke android:width="1dp" android:color="#1AE3DAD0" />
             <corners android:radius="24dp" />
         </shape>

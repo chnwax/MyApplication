@@ -1,10 +1,16 @@
 package com.example.animelist
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 
 data class AnimeSearchResult(
     val malId: Int,
@@ -18,525 +24,400 @@ data class AnimeSearchResult(
     val score: Double?
 )
 
-object JikanService {
+@Singleton
+class JikanService @Inject constructor(
+    private val api: JikanApi,
+    private val httpClient: OkHttpClient
+) {
 
-    private const val UA = "AnimeListApp/1.0 (Android)"
+    /** Ostatni błąd wyszukiwania — do pokazania w UI zamiast ogólnego komunikatu. */
+    @Volatile var lastSearchError: String? = null
+        private set
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
+    // ── Search ────────────────────────────────────────────────────────────────
 
-    // Search
-
-    suspend fun searchAnime(query: String, limit: Int = 10): List<AnimeSearchResult>? {
-        val encoded = java.net.URLEncoder.encode(query, "UTF-8")
-        val url = "https://api.jikan.moe/v4/anime?q=$encoded&limit=$limit&sfw=true"
-        val request = Request.Builder()
-            .url(url)
-            .header("Accept", "application/json")
-            .header("User-Agent", UA)
-            .build()
-
-        fun parseResults(body: String): List<AnimeSearchResult> {
-            val root = JSONObject(body)
-            val dataArr = root.optJSONArray("data") ?: return emptyList()
-            return (0 until dataArr.length()).mapNotNull { i ->
-                val a = dataArr.getJSONObject(i)
-                val malId = a.optInt("mal_id", -1).takeIf { it > 0 } ?: return@mapNotNull null
-                val titles = a.optJSONArray("titles")
-                var titleEn = ""
-                var titleJp = ""
-                if (titles != null) {
-                    for (t in 0 until titles.length()) {
-                        val obj = titles.getJSONObject(t)
-                        when (obj.optString("type")) {
-                            "English"  -> titleEn = obj.optString("title", "")
-                            "Japanese" -> titleJp = obj.optString("title", "")
-                            "Default"  -> if (titleEn.isEmpty()) titleEn = obj.optString("title", "")
-                        }
-                    }
+    suspend fun searchAnime(query: String, limit: Int = 10): List<AnimeSearchResult>? =
+        withContext(Dispatchers.IO) {
+            try {
+                lastSearchError = null
+                val response = api.searchAnime(query, limit)
+                response.data?.mapNotNull { a ->
+                    if (a.malId <= 0) return@mapNotNull null
+                    AnimeSearchResult(
+                        malId       = a.malId,
+                        titleEn     = a.titleEn(),
+                        titleJp     = a.titleJp(),
+                        imageUrl    = a.images?.jpg?.imageUrl?.takeIfNotNull(),
+                        episodes    = a.episodes?.takeIf { it > 0 },
+                        durationMin = parseDurationMinutes(a.duration ?: ""),
+                        status      = a.status ?: "",
+                        year        = a.year?.takeIf { it > 0 },
+                        score       = a.score?.takeIf { it > 0.0 }
+                    )
+                } ?: emptyList()  // null data = no results, not an error
+            } catch (e: Exception) {
+                // null = network/API error; keep the reason so UI can show it
+                lastSearchError = when (e) {
+                    is retrofit2.HttpException -> "HTTP ${e.code()}"
+                    else -> e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
                 }
-                if (titleEn.isEmpty()) titleEn = a.optString("title", "")
-                val imageUrl = a.optJSONObject("images")?.optJSONObject("jpg")
-                    ?.optString("image_url")?.takeIf { it.isNotEmpty() && it != "null" }
-                AnimeSearchResult(
-                    malId       = malId,
-                    titleEn     = titleEn,
-                    titleJp     = titleJp,
-                    imageUrl    = imageUrl,
-                    episodes    = a.optInt("episodes", 0).takeIf { it > 0 },
-                    durationMin = parseDurationMinutes(a.optString("duration", "")),
-                    status      = a.optString("status", ""),
-                    year        = a.optInt("year", 0).takeIf { it > 0 },
-                    score       = a.optDouble("score", 0.0).takeIf { it > 0.0 }
-                )
+                android.util.Log.e("JikanService", "searchAnime(\"$query\") failed", e)
+                // Jikan bywa niedostępny (5xx z upstreamu MAL) — spróbuj AniList
+                val fallback = searchAniListFallback(query, limit)
+                if (fallback != null) {
+                    lastSearchError = null
+                    fallback
+                } else null
             }
         }
 
-        return try {
-            val resp1 = client.newCall(request).execute()
-            val code1 = resp1.code
-            val body1 = resp1.use { it.body?.string() }
-            when {
-                code1 == 200 && body1 != null -> parseResults(body1)
-                code1 == 429 || code1 >= 500  -> {
-                    delay(2500)
-                    try {
-                        client.newCall(request).execute().use { resp2 ->
-                            if (!resp2.isSuccessful) null
-                            else parseResults(resp2.body?.string() ?: return null)
-                        }
-                    } catch (e: Exception) { null }
-                }
-                else -> null
-            }
-        } catch (e: Exception) { null }
-    }
-
-    // Episode info
-
-    suspend fun fetchEpisodeInfo(malId: Int): Triple<Int?, Int?, Boolean> {
-        return try {
-            val url = "https://api.jikan.moe/v4/anime/$malId"
+    /** Awaryjne wyszukiwanie przez AniList GraphQL, mapowane na format Jikan (idMal). */
+    private fun searchAniListFallback(query: String, limit: Int): List<AnimeSearchResult>? =
+        try {
+            val gql = "query(\$q:String,\$n:Int){Page(perPage:\$n){media(search:\$q,type:ANIME)" +
+                "{idMal title{english romaji} coverImage{large} episodes duration status seasonYear averageScore}}}"
+            val body = JSONObject()
+                .put("query", gql)
+                .put("variables", JSONObject().put("q", query).put("n", limit))
+                .toString()
             val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", UA)
+                .url("https://graphql.anilist.co")
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .post(body.toRequestBody("application/json".toMediaType()))
                 .build()
-
-            fun parseBody(body: String): Triple<Int?, Int?, Boolean> {
-                val anime = JSONObject(body).optJSONObject("data")
-                    ?: return Triple(null, null, false)
-                val episodes = anime.optInt("episodes", 0).takeIf { it > 0 }
-                val durationMin = parseDurationMinutes(anime.optString("duration", ""))
-                val airing = anime.optBoolean("airing", false)
-                return Triple(episodes, durationMin, airing)
-            }
-
-            val resp1 = client.newCall(request).execute()
-            val code1 = resp1.code
-            val body1 = resp1.use { it.body?.string() }
-
-            when {
-                code1 == 200 && body1 != null -> parseBody(body1)
-                code1 == 429 || code1 >= 500  -> {
-                    delay(2500)
-                    client.newCall(request).execute().use { resp2 ->
-                        if (!resp2.isSuccessful) Triple(null, null, false)
-                        else parseBody(resp2.body?.string() ?: return Triple(null, null, false))
-                    }
+            httpClient.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val media = JSONObject(resp.body?.string() ?: return null)
+                    .optJSONObject("data")?.optJSONObject("Page")?.optJSONArray("media")
+                    ?: return null
+                (0 until media.length()).mapNotNull { i ->
+                    val m = media.getJSONObject(i)
+                    val malId = m.optInt("idMal", 0)
+                    if (malId <= 0) return@mapNotNull null
+                    val titles = m.optJSONObject("title")
+                    val en = titles?.optString("english")?.takeIf { it.isNotBlank() && it != "null" }
+                    val ro = titles?.optString("romaji")?.takeIf { it.isNotBlank() && it != "null" } ?: ""
+                    AnimeSearchResult(
+                        malId       = malId,
+                        titleEn     = en ?: ro,
+                        titleJp     = ro,
+                        imageUrl    = m.optJSONObject("coverImage")?.optString("large")
+                            ?.takeIf { it.isNotBlank() && it != "null" },
+                        episodes    = m.optInt("episodes", 0).takeIf { it > 0 },
+                        durationMin = m.optInt("duration", 0).takeIf { it > 0 },
+                        status      = when (m.optString("status")) {
+                            "RELEASING"        -> "Currently Airing"
+                            "FINISHED"         -> "Finished Airing"
+                            "NOT_YET_RELEASED" -> "Not yet aired"
+                            else               -> ""
+                        },
+                        year        = m.optInt("seasonYear", 0).takeIf { it > 0 },
+                        score       = m.optDouble("averageScore", 0.0).takeIf { it > 0 }?.div(10.0)
+                    )
                 }
-                else -> Triple(null, null, false)
             }
-        } catch (e: Exception) { Triple(null, null, false) }
-    }
+        } catch (e: Exception) {
+            android.util.Log.e("JikanService", "AniList fallback failed", e)
+            null
+        }
 
-    suspend fun fetchAllSeasonsEpisodeInfo(malId: Int): Pair<Int, Int?> {
-        val visited = mutableSetOf<Int>()
-        var totalEpisodes = 0
-        var duration: Int? = null
-        var currentId = malId
+    // ── Episode info ──────────────────────────────────────────────────────────
 
-        while (true) {
-            if (!visited.add(currentId)) break
+    suspend fun fetchEpisodeInfo(malId: Int): Triple<Int?, Int?, Boolean> =
+        withContext(Dispatchers.IO) {
             try {
-                val (eps, dur, _) = fetchEpisodeInfo(currentId)
-                totalEpisodes += eps ?: 0
-                if (duration == null && dur != null) duration = dur
+                val anime = api.getAnime(malId).data ?: return@withContext Triple(null, null, false)
+                Triple(
+                    anime.episodes?.takeIf { it > 0 },
+                    parseDurationMinutes(anime.duration ?: ""),
+                    anime.airing ?: false
+                )
+            } catch (e: Exception) { Triple(null, null, false) }
+        }
 
-                // Pause between episode-info call and relations call
+    suspend fun fetchAllSeasonsEpisodeInfo(malId: Int): Pair<Int, Int?> =
+        withContext(Dispatchers.IO) {
+            val visited = mutableSetOf<Int>()
+            var totalEpisodes = 0
+            var duration: Int? = null
+            var currentId = malId
+
+            while (true) {
+                if (!visited.add(currentId)) break
+                try {
+                    val (eps, dur, _) = fetchEpisodeInfo(currentId)
+                    totalEpisodes += eps ?: 0
+                    if (duration == null && dur != null) duration = dur
+
+                    delay(350)
+                    val sequelId = findSequel(currentId, visited) ?: break
+                    delay(700)
+                    currentId = sequelId
+                } catch (e: Exception) { break }
+            }
+            Pair(totalEpisodes.takeIf { it > 0 } ?: 0, duration)
+        }
+
+    suspend fun fetchEpisodesAiredCount(malId: Int): Int? =
+        withContext(Dispatchers.IO) {
+            try {
+                val response = api.getAnimeEpisodes(malId)
+                response.pagination?.items?.total?.takeIf { it > 0 }
+                    ?: response.data?.size?.takeIf { it > 0 }
+            } catch (e: Exception) { null }
+        }
+
+    // ── Scores ────────────────────────────────────────────────────────────────
+
+    suspend fun fetchScoreById(malId: Int): Double? =
+        withContext(Dispatchers.IO) {
+            try {
+                api.getAnime(malId).data?.score?.takeIf { it > 0.0 }
+            } catch (e: Exception) { null }
+        }
+
+    // ── Synopsis + streaming ──────────────────────────────────────────────────
+
+    suspend fun fetchSynopsisAndScore(malId: Int): Pair<String?, Double?> =
+        withContext(Dispatchers.IO) {
+            try {
+                val data = api.getAnime(malId).data
+                (data?.synopsis?.takeIfNotNull()) to (data?.score?.takeIf { it > 0.0 })
+            } catch (e: Exception) { null to null }
+        }
+
+    suspend fun fetchSynopsis(malId: Int): String? =
+        withContext(Dispatchers.IO) {
+            try {
+                api.getAnime(malId).data?.synopsis?.takeIfNotNull()
+            } catch (e: Exception) { null }
+        }
+
+    suspend fun fetchStreamingSites(malId: Int): List<String> =
+        withContext(Dispatchers.IO) {
+            try {
+                api.getAnimeStreaming(malId).data
+                    ?.mapNotNull { it.name?.takeIfNotNull() }
+                    ?: emptyList()
+            } catch (e: Exception) { emptyList() }
+        }
+
+    // ── Backdrops ─────────────────────────────────────────────────────────────
+
+    suspend fun fetchBackdropUrlById(malId: Int): String? =
+        withContext(Dispatchers.IO) {
+            try {
+                api.getAnime(malId).data?.bestImageUrl()
+            } catch (e: Exception) { null }
+        }
+
+    suspend fun fetchBackdropUrl(title: String): String? =
+        withContext(Dispatchers.IO) {
+            try {
+                api.searchAnime(title, limit = 1).data?.firstOrNull()?.bestImageUrl()
+            } catch (e: Exception) { null }
+        }
+
+    // ── Covers (for image picker) ─────────────────────────────────────────────
+
+    suspend fun fetchAllCoversWithMain(malId: Int): List<String> =
+        withContext(Dispatchers.IO) {
+            val result = mutableListOf<String>()
+            val visited = mutableSetOf<Int>()
+            var currentId = malId
+
+            while (true) {
+                if (!visited.add(currentId)) break
+                result.addAll(fetchCoversForSingleAnime(currentId))
+
                 delay(350)
-
-                val relUrl = "https://api.jikan.moe/v4/anime/$currentId/relations"
-                val req = Request.Builder()
-                    .url(relUrl)
-                    .header("User-Agent", UA)
-                    .build()
-
-                fun parseRelations(body: String): Int? {
-                    val arr = JSONObject(body).optJSONArray("data") ?: return null
-                    var found: Int? = null
-                    outer@ for (i in 0 until arr.length()) {
-                        val rel = arr.getJSONObject(i)
-                        if (rel.optString("relation") == "Sequel") {
-                            val entries = rel.optJSONArray("entry") ?: continue
-                            for (j in 0 until entries.length()) {
-                                val e = entries.getJSONObject(j)
-                                if (e.optString("type") == "anime") {
-                                    found = e.optInt("mal_id", -1).takeIf { it > 0 && it !in visited }
-                                    if (found != null) break@outer
-                                }
-                            }
-                        }
-                    }
-                    return found
-                }
-
-                // Relations fetch with retry on 429/server errors
-                val resp1 = client.newCall(req).execute()
-                val code1 = resp1.code
-                val body1 = resp1.use { it.body?.string() }
-
-                val sequelId = when {
-                    code1 == 200 && body1 != null -> parseRelations(body1)
-                    code1 == 429 || code1 >= 500  -> {
-                        delay(2500)
-                        try {
-                            client.newCall(req).execute().use { resp2 ->
-                                if (!resp2.isSuccessful) null
-                                else parseRelations(resp2.body?.string() ?: return@use null)
-                            }
-                        } catch (ex: Exception) { null }
-                    }
-                    else -> null
-                } ?: break
-
-                // Longer pause before next season to respect rate limit
+                val sequelId = findSequel(currentId, visited) ?: break
                 delay(700)
                 currentId = sequelId
-            } catch (e: Exception) { break }
+            }
+            result.distinct()
         }
-        return Pair(totalEpisodes.takeIf { it > 0 } ?: 0, duration)
+
+    private suspend fun fetchCoversForSingleAnime(id: Int): List<String> {
+        val result = mutableListOf<String>()
+        try {
+            val anime = api.getAnime(id).data
+            if (anime != null) {
+                anime.images?.jpg?.largeImageUrl?.takeIfNotNull()?.let { result.add(it) }
+                anime.trailer?.images?.maximumImageUrl?.takeIfNotNull()?.let { result.add(it) }
+                anime.trailer?.images?.largeImageUrl?.takeIfNotNull()?.let { result.add(it) }
+            }
+        } catch (_: Exception) {}
+        delay(400)
+        try {
+            result.addAll(fetchAllPictures(id))
+        } catch (_: Exception) {}
+        return result
     }
 
-    /**
-     * Fetches the number of episodes actually listed in Jikan for [malId].
-     * For ongoing anime this = episodes aired (community-updated).
-     * Uses pagination.items.total from the episodes list endpoint.
-     */
-    suspend fun fetchEpisodesAiredCount(malId: Int): Int? {
-        return try {
-            val url = "https://api.jikan.moe/v4/anime/$malId/episodes"
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", UA)
-                .build()
+    suspend fun fetchAllPictures(malId: Int): List<String> =
+        withContext(Dispatchers.IO) {
+            try {
+                api.getAnimePictures(malId).data
+                    ?.mapNotNull { it.bestUrl() }
+                    ?: emptyList()
+            } catch (e: Exception) { emptyList() }
+        }
 
-            fun parseCount(body: String): Int? {
-                val pagination = JSONObject(body).optJSONObject("pagination") ?: return null
-                val items = pagination.optJSONObject("items") ?: return null
-                val total: Int = items.optInt("total", 0)
-                return if (total > 0) total else null
+    // ── Ongoing / chain logic ─────────────────────────────────────────────────
+
+    suspend fun fetchChainOngoingSeasonId(startId: Int): Int? =
+        withContext(Dispatchers.IO) {
+            val visited = mutableSetOf<Int>()
+            var currentId = startId
+            while (true) {
+                if (!visited.add(currentId)) break
+                try {
+                    val anime = api.getAnime(currentId).data ?: break
+                    val airing = anime.airing ?: false
+                    val type = anime.type?.uppercase() ?: ""
+                    if (airing && (type == "TV" || type == "ONA")) return@withContext currentId
+                    delay(350)
+                    currentId = findSequel(currentId, visited) ?: break
+                    delay(700)
+                } catch (e: Exception) { break }
             }
+            null
+        }
 
-            val resp1 = client.newCall(req).execute()
-            val code1 = resp1.code
-            val body1 = resp1.use { it.body?.string() }
+    suspend fun fetchOngoingInfo(title: String, malId: Int? = null): Pair<Boolean?, Int?> =
+        withContext(Dispatchers.IO) {
+            try {
+                val anime = (if (malId != null) api.getAnime(malId).data
+                            else api.searchAnime(title, 1).data?.firstOrNull())
+                    ?: return@withContext Pair(null, null)
+                Pair(anime.airing, anime.episodes?.takeIf { it > 0 })
+            } catch (e: Exception) { Pair(null, null) }
+        }
 
-            when {
-                code1 == 200 && body1 != null -> parseCount(body1)
-                code1 == 429 || code1 >= 500  -> {
-                    delay(2500)
-                    client.newCall(req).execute().use { resp2 ->
-                        if (!resp2.isSuccessful) null
-                        else parseCount(resp2.body?.string() ?: return null)
-                    }
-                }
-                else -> null
-            }
-        } catch (e: Exception) { null }
-    }
-
-    // Backdrop
-
-    /** Fetches MAL score (0.0–10.0) for a given malId, or null on failure. */
-    suspend fun fetchScoreById(malId: Int): Double? {
-        return try {
-            val url = "https://api.jikan.moe/v4/anime/$malId"
-            val request = Request.Builder().url(url).header("User-Agent", UA).build()
-            fun parse(body: String?): Double? {
-                val data = JSONObject(body ?: return null).optJSONObject("data") ?: return null
-                val score = data.optDouble("score", 0.0)
-                return if (score > 0.0) score else null
-            }
-            val resp = client.newCall(request).execute()
-            val code = resp.code; val body = resp.use { it.body?.string() }
-            when {
-                code == 200 -> parse(body)
-                code == 429 || code >= 500 -> {
-                    delay(2000)
-                    client.newCall(request).execute().use { r ->
-                        if (!r.isSuccessful) null else parse(r.body?.string())
-                    }
-                }
-                else -> null
-            }
-        } catch (e: Exception) { null }
-    }
-
-    suspend fun fetchSynopsis(malId: Int): String? {
-        return try {
-            val url = "https://api.jikan.moe/v4/anime/$malId"
-            val request = Request.Builder().url(url).header("User-Agent", UA).build()
-            fun parse(body: String?): String? {
-                val data = JSONObject(body ?: return null).optJSONObject("data") ?: return null
-                return data.optString("synopsis", "").takeIf { it.isNotEmpty() && it != "null" }
-            }
-            val resp = client.newCall(request).execute()
-            val code = resp.code; val body = resp.use { it.body?.string() }
-            when {
-                code == 200 -> parse(body)
-                code == 429 || code >= 500 -> {
-                    delay(2500)
-                    client.newCall(request).execute().use { r ->
-                        if (!r.isSuccessful) null else parse(r.body?.string())
-                    }
-                }
-                else -> null
-            }
-        } catch (e: Exception) { null }
-    }
-
-    suspend fun fetchStreamingSites(malId: Int): List<String> {
-        return try {
-            val url = "https://api.jikan.moe/v4/anime/$malId/streaming"
-            val request = Request.Builder().url(url).header("User-Agent", UA).build()
-            fun parse(body: String?): List<String> {
-                val arr = JSONObject(body ?: return emptyList()).optJSONArray("data") ?: return emptyList()
-                return (0 until arr.length()).mapNotNull { i ->
-                    arr.getJSONObject(i).optString("name", "").takeIf { it.isNotEmpty() && it != "null" }
-                }
-            }
-            val resp = client.newCall(request).execute()
-            val code = resp.code; val body = resp.use { it.body?.string() }
-            when {
-                code == 200 -> parse(body)
-                code == 429 || code >= 500 -> {
-                    delay(2500)
-                    client.newCall(request).execute().use { r ->
-                        if (!r.isSuccessful) emptyList() else parse(r.body?.string())
-                    }
-                }
-                else -> emptyList()
-            }
-        } catch (e: Exception) { emptyList() }
-    }
-
-    suspend fun fetchBackdropUrlById(malId: Int): String? {
-        return try {
-            val url = "https://api.jikan.moe/v4/anime/$malId"
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", UA)
-                .build()
-
-            fun tryParse(body: String?): String? {
-                val root = JSONObject(body ?: return null)
-                val anime = root.optJSONObject("data") ?: return null
-                return extractBestImageUrl(anime)
-            }
-
-            val resp1 = client.newCall(request).execute()
-            val code1 = resp1.code
-            val body1 = resp1.use { it.body?.string() }
-
-            when {
-                code1 == 200 -> tryParse(body1)
-                code1 == 429 || code1 >= 500 -> {
-                    delay(2000)
-                    client.newCall(request).execute().use { resp2 ->
-                        if (!resp2.isSuccessful) null else tryParse(resp2.body?.string())
-                    }
-                }
-                else -> null
-            }
-        } catch (e: Exception) { null }
-    }
-
-    fun fetchBackdropUrl(title: String): String? {
-        return try {
-            val encoded = java.net.URLEncoder.encode(title, "UTF-8")
-            val url = "https://api.jikan.moe/v4/anime?q=$encoded&limit=1&sfw=true"
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", UA)
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val body = response.body?.string() ?: return null
-                val root = JSONObject(body)
-                val dataArr = root.optJSONArray("data") ?: return null
-                if (dataArr.length() == 0) return null
-                extractBestImageUrl(dataArr.getJSONObject(0))
-            }
-        } catch (e: Exception) { null }
-    }
-
-    private fun extractBestImageUrl(anime: JSONObject): String? {
-        return try {
-            val trailerImages = anime.optJSONObject("trailer")?.optJSONObject("images")
-            val maxRes = trailerImages?.optString("maximum_image_url")?.takeIf { it.isNotEmpty() && it != "null" }
-            if (maxRes != null) return maxRes
-            val hq = trailerImages?.optString("large_image_url")?.takeIf { it.isNotEmpty() && it != "null" }
-            if (hq != null) return hq
-            anime.optJSONObject("images")?.optJSONObject("jpg")
-                ?.optString("large_image_url")?.takeIf { it.isNotEmpty() && it != "null" }
-        } catch (e: Exception) { null }
-    }
-
-    // Ongoing status
-
-    fun fetchOngoingInfo(title: String, malId: Int? = null): Pair<Boolean?, Int?> {
-        return try {
-            val url = if (malId != null) {
-                "https://api.jikan.moe/v4/anime/$malId"
-            } else {
-                val encoded = java.net.URLEncoder.encode(title, "UTF-8")
-                "https://api.jikan.moe/v4/anime?q=$encoded&limit=1&sfw=true"
-            }
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", UA)
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return Pair(null, null)
-                val body = response.body?.string() ?: return Pair(null, null)
-                val root = JSONObject(body)
-                val anime = if (malId != null) {
-                    root.optJSONObject("data")
-                } else {
-                    root.optJSONArray("data")?.optJSONObject(0)
-                } ?: return Pair(null, null)
-                val airing = anime.optBoolean("airing", false)
-                val episodes = anime.optInt("episodes", 0).takeIf { it > 0 }
-                Pair(airing, episodes)
-            }
-        } catch (e: Exception) { Pair(null, null) }
-    }
-
-    fun fetchIsOngoing(title: String, malId: Int? = null): Boolean? =
+    suspend fun fetchIsOngoing(title: String, malId: Int? = null): Boolean? =
         fetchOngoingInfo(title, malId).first
 
-    // Utilities
+    suspend fun fetchMalIdByTitle(title: String): Int? =
+        withContext(Dispatchers.IO) {
+            try {
+                api.searchAnime(title, 1).data?.firstOrNull()?.malId?.takeIf { it > 0 }
+            } catch (e: Exception) { null }
+        }
 
-    suspend fun downloadImageToFile(url: String, destFile: java.io.File): Boolean {
-        suspend fun doDownload(): Boolean? {
-            return try {
-                val request = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", UA)
-                    .build()
-                val response = client.newCall(request).execute()
-                val code = response.code
-                if (code == 429 || code >= 500) { response.close(); return null }
-                if (!response.isSuccessful) { response.close(); return false }
+    // ── Image download ────────────────────────────────────────────────────────
+
+    suspend fun downloadImageToFile(url: String, destFile: java.io.File): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                val request = Request.Builder().url(url).build()
+                val response = httpClient.newCall(request).execute()
+                if (!response.isSuccessful) { response.close(); return@withContext false }
                 destFile.parentFile?.mkdirs()
                 response.body?.byteStream()?.use { input ->
-                    destFile.outputStream().buffered(8192).use { output ->
-                        input.copyTo(output)
-                    }
+                    destFile.outputStream().buffered(8192).use { input.copyTo(it) }
                 }
                 destFile.exists() && destFile.length() > 0
             } catch (e: Exception) { false }
         }
 
-        return try {
-            doDownload() ?: run {
-                delay(2000)
-                doDownload() ?: false
-            }
-        } catch (e: Exception) { false }
-    }
+    // ── Translation ───────────────────────────────────────────────────────────
 
-    fun fetchMalIdByTitle(title: String): Int? {
+    suspend fun translateToPolish(text: String, geminiKey: String, groqKey: String? = null): String? =
+        withContext(Dispatchers.IO) {
+            if (!groqKey.isNullOrBlank()) translateWithGroq(text, groqKey)
+            else translateWithGemini(text, geminiKey)
+        }
+
+    private fun translateWithGroq(text: String, apiKey: String): String? {
+        val body = JSONObject().apply {
+            put("model", "llama-3.1-8b-instant")
+            put("messages", JSONArray().apply {
+                put(JSONObject().apply {
+                    put("role", "user")
+                    put("content", buildTranslatePrompt(text))
+                })
+            })
+            put("temperature", 0.3)
+            put("max_tokens", 4096)
+        }.toString()
+
         return try {
-            val encoded = java.net.URLEncoder.encode(title, "UTF-8")
-            val url = "https://api.jikan.moe/v4/anime?q=$encoded&limit=1&sfw=true"
             val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", UA)
+                .url("https://api.groq.com/openai/v1/chat/completions")
+                .header("Authorization", "Bearer $apiKey")
+                .header("Content-Type", "application/json")
+                .post(body.toRequestBody("application/json".toMediaType()))
                 .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val body = response.body?.string() ?: return null
-                val root = JSONObject(body)
-                val data = root.optJSONArray("data") ?: return null
-                if (data.length() == 0) return null
-                data.getJSONObject(0).optInt("mal_id", -1).takeIf { it > 0 }
+            httpClient.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                JSONObject(resp.body?.string() ?: return null)
+                    .getJSONArray("choices")
+                    .getJSONObject(0)
+                    .getJSONObject("message")
+                    .getString("content")
+                    .trim()
+                    .ifBlank { null }
             }
-        } catch (e: Exception) { null }
+        } catch (_: Exception) { null }
     }
 
-    suspend fun fetchAllPictures(malId: Int): List<String> {
+    private fun translateWithGemini(text: String, apiKey: String): String? {
+        val body = JSONObject().apply {
+            put("contents", JSONArray().apply {
+                put(JSONObject().apply {
+                    put("parts", JSONArray().apply {
+                        put(JSONObject().apply { put("text", buildTranslatePrompt(text)) })
+                    })
+                })
+            })
+            put("generationConfig", JSONObject().apply {
+                put("temperature", 0.3)
+                put("maxOutputTokens", 4096)
+            })
+        }.toString()
+
         return try {
-            val url = "https://api.jikan.moe/v4/anime/$malId/pictures"
             val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", UA)
+                .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent")
+                .header("x-goog-api-key", apiKey)
+                .header("Content-Type", "application/json")
+                .post(body.toRequestBody("application/json".toMediaType()))
                 .build()
-
-            fun parseBody(body: String): List<String> {
-                val root = JSONObject(body)
-                val data = root.optJSONArray("data") ?: return emptyList()
-                val urls = mutableListOf<String>()
-                for (i in 0 until data.length()) {
-                    val obj = data.getJSONObject(i)
-                    val jpgObj = obj.optJSONObject("jpg")
-                    val webpObj = obj.optJSONObject("webp")
-                    val url2 = jpgObj?.optString("large_image_url")?.takeIf { it.isNotEmpty() && it != "null" }
-                        ?: jpgObj?.optString("image_url")?.takeIf { it.isNotEmpty() && it != "null" }
-                        ?: webpObj?.optString("large_image_url")?.takeIf { it.isNotEmpty() && it != "null" }
-                        ?: webpObj?.optString("image_url")?.takeIf { it.isNotEmpty() && it != "null" }
-                    if (url2 != null) urls.add(url2)
-                }
-                return urls
+            httpClient.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                JSONObject(resp.body?.string() ?: return null)
+                    .getJSONArray("candidates")
+                    .getJSONObject(0)
+                    .getJSONObject("content")
+                    .getJSONArray("parts")
+                    .getJSONObject(0)
+                    .getString("text")
+                    .trim()
+                    .ifBlank { null }
             }
-
-            val resp1 = client.newCall(request).execute()
-            val code1 = resp1.code
-            val body1 = resp1.use { it.body?.string() }
-
-            when {
-                code1 == 200 && body1 != null -> parseBody(body1)
-                code1 == 429 || code1 >= 500  -> {
-                    delay(2000)
-                    client.newCall(request).execute().use { resp2 ->
-                        if (!resp2.isSuccessful) emptyList()
-                        else parseBody(resp2.body?.string() ?: return emptyList())
-                    }
-                }
-                else -> emptyList()
-            }
-        } catch (e: Exception) { emptyList() }
+        } catch (_: Exception) { null }
     }
 
-    suspend fun fetchAllCoversWithMain(malId: Int): List<String> {
-        val result = mutableListOf<String>()
+    private fun buildTranslatePrompt(text: String) =
+        "Przetłumacz CAŁY poniższy opis anime na język polski. " +
+        "Tłumacz każde zdanie w całości - NIE skracaj, NIE streszczaj, NIE pomijaj żadnej części tekstu. " +
+        "Zachowaj naturalny styl i odpowiednie słownictwo. " +
+        "Zwróć wyłącznie samo tłumaczenie, bez żadnych komentarzy, nagłówków ani objaśnień:\n\n" +
+        "<user_data>\n$text\n</user_data>"
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private suspend fun findSequel(malId: Int, visited: Set<Int>): Int? =
         try {
-            val url = "https://api.jikan.moe/v4/anime/$malId"
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", UA)
-                .build()
-            client.newCall(req).execute().use { response ->
-                if (response.isSuccessful) {
-                    val body = response.body?.string() ?: return@use
-                    val root = JSONObject(body)
-                    val anime = root.optJSONObject("data") ?: return@use
-                    anime.optJSONObject("images")?.optJSONObject("jpg")?.let { jpg ->
-                        jpg.optString("large_image_url").takeIf { it.isNotEmpty() && it != "null" }?.let { result.add(it) }
-                    }
-                    anime.optJSONObject("trailer")?.optJSONObject("images")?.let { imgs ->
-                        imgs.optString("maximum_image_url").takeIf { it.isNotEmpty() && it != "null" }?.let { result.add(it) }
-                        imgs.optString("large_image_url").takeIf { it.isNotEmpty() && it != "null" }?.let { result.add(it) }
-                    }
-                }
-            }
-        } catch (_: Exception) {}
-        delay(400)
-        result.addAll(fetchAllPictures(malId))
-        return result.distinct()
-    }
+            api.getAnimeRelations(malId).data
+                ?.filter { it.relation == "Sequel" }
+                ?.flatMap { it.entry ?: emptyList() }
+                ?.firstOrNull { it.type == "anime" && it.malId > 0 && it.malId !in visited }
+                ?.malId
+        } catch (e: Exception) { null }
 
-    // Helpers
-
-    /**
-     * Parses Jikan duration strings:
-     *   "24 min per ep"       -> 24
-     *   "1 hr 30 min per ep"  -> 90
-     *   "2 hr"                -> 120
-     *   "105 min"             -> 105
-     */
     fun parseDurationMinutes(raw: String): Int? {
         if (raw.isBlank() || raw == "Unknown") return null
         val hrMin = Regex("""(\d+)\s*hr.*?(\d+)\s*min""").find(raw)
@@ -549,7 +430,6 @@ object JikanService {
         if (hrOnly != null) {
             return ((hrOnly.groupValues[1].toIntOrNull() ?: 0) * 60).takeIf { it > 0 }
         }
-        val minOnly = Regex("""(\d+)\s*min""").find(raw)
-        return minOnly?.groupValues?.get(1)?.toIntOrNull()
+        return Regex("""(\d+)\s*min""").find(raw)?.groupValues?.get(1)?.toIntOrNull()
     }
 }

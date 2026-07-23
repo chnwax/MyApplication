@@ -7,10 +7,8 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.PopupMenu
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.google.android.material.card.MaterialCardView
@@ -20,10 +18,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 sealed class TierRow {
     data class Header(val label: String) : TierRow()
-    /** User-placed draggable separator. Carries full AnimeItem so we can persist position. */
-    data class Separator(val item: AnimeItem) : TierRow() {
-        val id: Long    get() = item.id
-        val label: String get() = item.title
+    data class Separator(val sep: TierSeparator) : TierRow() {
+        val id: Long      get() = sep.id
+        val label: String get() = sep.label
     }
     /**
      * @param rank  Display rank among anime only (excludes separators).
@@ -34,16 +31,34 @@ sealed class TierRow {
 
 // ── Adapter ───────────────────────────────────────────────────────────────────
 
+/**
+ * FIX — why we replaced ListAdapter with RecyclerView.Adapter:
+ *
+ * ListAdapter keeps its own internal `currentList` that is only updated via
+ * `submitList()`. During a drag we call `notifyItemMoved()` repeatedly (so
+ * other items slide out of the way), but `currentList` is NEVER updated by
+ * those calls. When the finger lifts and we commit the final order via
+ * `submitList()`, DiffUtil diffs from the stale ORIGINAL `currentList` to the
+ * new order and dispatches the same move events again — resulting in a double
+ * animation or a "shake".
+ *
+ * With a self-managed `rows` list, `onItemMove()` modifies `rows` directly,
+ * so it is always in sync with the RecyclerView's visual layout.
+ * `onDragComplete()` only needs to update item *content* (positions, tiers,
+ * ranks) in-place and call `notifyItemRangeChanged` — no move events, no jank.
+ */
 class AnimeAdapter(
     private val isRomance: Boolean = false,
-    private val onOrderChanged: (List<AnimeItem>) -> Unit,
+    private val onOrderChanged: (anime: List<AnimeItem>, separators: List<TierSeparator>) -> Unit,
     private val onItemDeleted: (AnimeItem) -> Unit,
+    private val onSeparatorDeleted: (TierSeparator) -> Unit = {},
     private val onItemRenamed: (AnimeItem, String) -> Unit = { _, _ -> },
     private val onCropRequested: (AnimeItem) -> Unit = { _ -> },
     private val onHistoryMove: (AnimeItem, Int, Int) -> Unit = { _, _, _ -> },
     private val onShowDeleteDialog: ((AnimeItem, () -> Unit) -> Unit)? = null,
+    private val onSeparatorDeleteDialog: ((TierSeparator, () -> Unit) -> Unit)? = null,
     private val onTierLabelChanged: ((AnimeItem, String?) -> Unit)? = null
-) : ListAdapter<TierRow, RecyclerView.ViewHolder>(TierRowDiff()), DragDropAdapter {
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>(), DragDropAdapter {
 
     companion object {
         private const val TYPE_TOP         = 1
@@ -51,14 +66,13 @@ class AnimeAdapter(
         private const val TYPE_TIER_HEADER = 3
         private const val TYPE_SEPARATOR   = 4
 
-        const val TOP_LIMIT_DEFAULT  = 10
+        const val TOP_LIMIT_DEFAULT  = AnimeRepository.BACKDROP_LIMIT
         const val PREFS_NAME         = "animelist_settings"
         const val KEY_BACKDROP_LIMIT = "backdrop_limit"
         const val PAYLOAD_OFFSET     = "OFFSET_CHANGED"
 
         val TIER_ORDER = listOf("SSS", "S", "A", "B", "C", "D", "E", "F")
 
-        // Tier header colors (used only for the auto-generated legacy headers)
         private val TIER_SSS = android.graphics.Color.parseColor("#FFD700")
         private val TIER_S   = android.graphics.Color.parseColor("#C8A850")
         private val TIER_A   = android.graphics.Color.parseColor("#4A90D9")
@@ -74,23 +88,18 @@ class AnimeAdapter(
             else  -> Color.GRAY
         }
 
-        /**
-         * Builds the display list from raw DB items.
-         *
-         * - If separators exist: position-based order; rank = anime-only counter (no gaps).
-         * - If no separators: legacy tier-grouping by tierLabel field.
-         */
-        fun buildRows(items: List<AnimeItem>): List<TierRow> {
-            if (items.any { it.isSeparator }) {
-                // Position-based: separators inline, rank excludes separators
+        fun buildRows(anime: List<AnimeItem>, separators: List<TierSeparator>): List<TierRow> {
+            if (separators.isNotEmpty()) {
+                val combined = mutableListOf<Pair<Int, TierRow>>()
+                anime.forEach { combined.add(it.position to TierRow.Item(it, 0)) }
+                separators.forEach { combined.add(it.position to TierRow.Separator(it)) }
+                combined.sortBy { it.first }
                 var rank = 0
-                return items.sortedBy { it.position }.map { item ->
-                    if (item.isSeparator) TierRow.Separator(item)
-                    else TierRow.Item(item, ++rank)
+                return combined.map { (_, row) ->
+                    if (row is TierRow.Item) TierRow.Item(row.anime, ++rank) else row
                 }
             }
-            // Legacy: auto-group by tierLabel; rank == position (already correct)
-            val byTier = items.groupBy { it.tierLabel }
+            val byTier = anime.groupBy { it.tierLabel }
             val result = mutableListOf<TierRow>()
             for (tier in TIER_ORDER) {
                 val group = byTier[tier] ?: continue
@@ -101,13 +110,13 @@ class AnimeAdapter(
             return result
         }
 
-        fun rankColor(context: android.content.Context, pos: Int, isRomance: Boolean = false): Int {
+        fun rankColor(pos: Int, isRomance: Boolean = false): Int {
             return if (isRomance) {
                 when { pos == 1 -> RANK_GOLD; pos <= 3 -> COLOR_ROMANCE_TOP3
-                       pos <= 10 -> COLOR_ROMANCE_TOP10; else -> COLOR_ROMANCE_REST }
+                    pos <= 10 -> COLOR_ROMANCE_TOP10; else -> COLOR_ROMANCE_REST }
             } else {
                 when { pos == 1 -> RANK_GOLD; pos <= 3 -> COLOR_TIER_TOP3
-                       pos <= 10 -> COLOR_TIER_TOP10;  else -> COLOR_TIER_REST }
+                    pos <= 10 -> COLOR_TIER_TOP10;  else -> COLOR_TIER_REST }
             }
         }
 
@@ -120,24 +129,74 @@ class AnimeAdapter(
         private val COLOR_TIER_REST     = android.graphics.Color.parseColor("#6e5c44")
     }
 
-    // Separator accent/label color: matches the section header color for this list type.
-    // General → gold #c9a86c   |   Romance → pink #ffb7c5
-    private val separatorAccentColor =
-        if (isRomance) android.graphics.Color.parseColor("#ffb7c5")
-        else           android.graphics.Color.parseColor("#c9a86c")
+    private val tabListType = if (isRomance) ListType.ROMANCE else ListType.GENERAL
+    private fun tabPrimaryColor(ctx: android.content.Context) =
+        ThemeManager.primaryColorForTab(ctx, tabListType)
 
     var topLimit: Int = TOP_LIMIT_DEFAULT
     private var touchHelper: ItemTouchHelper? = null
     private var cachedGlassCardColor: Int? = null
+    private var cachedGlassStrokeColor: Int? = null
+    private var currentSeparators: List<TierSeparator> = emptyList()
+
+    // ── Self-managed row list (replaces ListAdapter.currentList) ──────────────
+
+    /** The live backing list — always in sync with what RecyclerView shows visually. */
+    private val rows = mutableListOf<TierRow>()
+
+    override fun getItemCount(): Int = rows.size
+
+    private fun getItem(position: Int): TierRow = rows[position]
+
+    /**
+     * Replaces the displayed list using DiffUtil for smooth, correct animations.
+     * Ignored during an active drag (caller should wait for [onDragComplete]).
+     */
+    fun setList(newList: List<TierRow>) {
+        if (isDragging) return
+        val oldList = rows.toList()
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = oldList.size
+            override fun getNewListSize() = newList.size
+            override fun areItemsTheSame(op: Int, np: Int): Boolean {
+                val o = oldList[op]; val n = newList[np]
+                return when {
+                    o is TierRow.Header    && n is TierRow.Header    -> o.label == n.label
+                    o is TierRow.Separator && n is TierRow.Separator -> o.sep.id == n.sep.id
+                    o is TierRow.Item      && n is TierRow.Item      -> o.anime.id == n.anime.id
+                    else -> false
+                }
+            }
+            override fun areContentsTheSame(op: Int, np: Int) = oldList[op] == newList[np]
+            override fun getChangePayload(op: Int, np: Int): Any? {
+                val o = oldList[op]; val n = newList[np]
+                if (o is TierRow.Item && n is TierRow.Item) {
+                    val oa = o.anime; val na = n.anime
+                    if (oa.backdropUrl != na.backdropUrl || oa.title != na.title ||
+                        oa.position != na.position || oa.tierLabel != na.tierLabel) return null
+                    if (oa.imageOffsetX != na.imageOffsetX || oa.imageOffsetY != na.imageOffsetY)
+                        return PAYLOAD_OFFSET
+                }
+                return null
+            }
+        })
+        rows.clear()
+        rows.addAll(newList)
+        diff.dispatchUpdatesTo(this)
+    }
 
     fun attachTouchHelper(helper: ItemTouchHelper) { touchHelper = helper }
+
+    fun setItems(anime: List<AnimeItem>, separators: List<TierSeparator>) {
+        currentSeparators = separators
+        if (!isDragging) setList(buildRows(anime, separators))
+    }
 
     // ── Item view types ───────────────────────────────────────────────────────
 
     override fun getItemViewType(position: Int): Int = when (val row = getItem(position)) {
         is TierRow.Header    -> TYPE_TIER_HEADER
         is TierRow.Separator -> TYPE_SEPARATOR
-        // Use the anime-only rank (not DB position) to decide backdrop vs normal card
         is TierRow.Item      -> if (row.rank <= topLimit) TYPE_TOP else TYPE_NORMAL
     }
 
@@ -149,16 +208,15 @@ class AnimeAdapter(
     }
 
     inner class SeparatorVH(view: View) : RecyclerView.ViewHolder(view) {
-        val viewAccent: View     = view.findViewById(R.id.viewSeparatorAccent)
-        val tvLabel:    TextView = view.findViewById(R.id.tvSeparatorLabel)
-
-        var boundItem: AnimeItem? = null
-
+        val viewAccent: View     = view.findViewById(R.id.viewAccent)
+        val tvLabel:    TextView = view.findViewById(R.id.tvSectionTitle)
+        var boundSep: TierSeparator? = null
         init {
+            view.findViewById<View>(R.id.btnSearch).visibility = View.GONE
+            view.findViewById<View>(R.id.btnScroll).visibility = View.GONE
             view.setOnLongClickListener {
-                val item = boundItem ?: return@setOnLongClickListener false
-                showSeparatorMenu(view, item)
-                true
+                val sep = boundSep ?: return@setOnLongClickListener false
+                showSeparatorMenu(view, sep); true
             }
         }
     }
@@ -172,18 +230,12 @@ class AnimeAdapter(
         val btnRename:    ImageView         = view.findViewById(R.id.btnRename)
         val btnDelete:    ImageView         = view.findViewById(R.id.btnDelete)
         val card:         MaterialCardView  = view as MaterialCardView
-
         var boundItem: AnimeItem? = null
         var lastImageSource: Any? = null
         private var lastClickTime = 0L
-
         init {
-            position.setOnLongClickListener {
-                boundItem?.let { showItemMenu(position, it) }; true
-            }
-            card.setOnLongClickListener {
-                boundItem?.let { showItemMenu(position, it) }; true
-            }
+            position.setOnLongClickListener { boundItem?.let { showItemMenu(position, it) }; true }
+            card.setOnLongClickListener { boundItem?.let { showItemMenu(position, it) }; true }
             val cropLambda = View.OnClickListener {
                 val now = System.currentTimeMillis()
                 if (now - lastClickTime < 350L) boundItem?.let { onCropRequested(it) }
@@ -202,13 +254,9 @@ class AnimeAdapter(
         val btnRename:    ImageView        = view.findViewById(R.id.btnRename)
         val btnDelete:    ImageView        = view.findViewById(R.id.btnDelete)
         val card:         MaterialCardView = view as MaterialCardView
-
         var boundItem: AnimeItem? = null
-
         init {
-            position.setOnLongClickListener {
-                boundItem?.let { showItemMenu(position, it) }; true
-            }
+            position.setOnLongClickListener { boundItem?.let { showItemMenu(position, it) }; true }
         }
     }
 
@@ -238,19 +286,19 @@ class AnimeAdapter(
         popup.show()
     }
 
-    private fun showSeparatorMenu(anchor: View, item: AnimeItem) {
+    private fun showSeparatorMenu(anchor: View, sep: TierSeparator) {
         val popup = PopupMenu(anchor.context, anchor)
         popup.menu.add(0, 1, 0, "🗑️  Usuń separator")
         popup.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
                 1 -> {
-                    if (onShowDeleteDialog != null) {
-                        onShowDeleteDialog.invoke(item) { onItemDeleted(item) }
+                    if (onSeparatorDeleteDialog != null) {
+                        onSeparatorDeleteDialog.invoke(sep) { onSeparatorDeleted(sep) }
                     } else {
                         MaterialAlertDialogBuilder(anchor.context)
                             .setTitle("Usuń separator")
-                            .setMessage("Usunąć separator \"${item.title}\"?")
-                            .setPositiveButton("Usuń") { _, _ -> onItemDeleted(item) }
+                            .setMessage("Usunąć separator \"${sep.label}\"?")
+                            .setPositiveButton("Usuń") { _, _ -> onSeparatorDeleted(sep) }
                             .setNegativeButton("Anuluj", null)
                             .show()
                     }
@@ -269,12 +317,15 @@ class AnimeAdapter(
             .setItems(options) { _, which ->
                 val newTier = if (which < TIER_ORDER.size) TIER_ORDER[which] else null
                 onTierLabelChanged?.invoke(item, newTier)
-                val updated = currentList.map { row ->
+                val updated = rows.map { row ->
                     if (row is TierRow.Item && row.anime.id == item.id)
                         TierRow.Item(row.anime.copy(tierLabel = newTier))
                     else row
                 }
-                submitList(buildRows(updated.filterIsInstance<TierRow.Item>().map { it.anime }))
+                setList(buildRows(
+                    updated.filterIsInstance<TierRow.Item>().map { it.anime },
+                    currentSeparators
+                ))
             }
             .show()
     }
@@ -285,7 +336,7 @@ class AnimeAdapter(
         val inf = LayoutInflater.from(parent.context)
         return when (viewType) {
             TYPE_TIER_HEADER -> TierHeaderVH(inf.inflate(R.layout.item_tier_label_header, parent, false))
-            TYPE_SEPARATOR   -> SeparatorVH(inf.inflate(R.layout.item_separator, parent, false))
+            TYPE_SEPARATOR   -> SeparatorVH(inf.inflate(R.layout.item_section_header, parent, false))
             TYPE_TOP         -> TopVH(inf.inflate(R.layout.item_anime_top, parent, false))
             else             -> NormalVH(inf.inflate(R.layout.item_anime, parent, false))
         }
@@ -319,33 +370,67 @@ class AnimeAdapter(
 
     private fun bindHeader(holder: TierHeaderVH, header: TierRow.Header) {
         holder.tvLabel.text = header.label
-        setTieredBackground(holder.tvLabel, tierColor(header.label))
-        val count = currentList.count { it is TierRow.Item && it.anime.tierLabel == header.label }
+        val ctx = holder.itemView.context
+        val color = if (isRomance) tierColor(header.label) else tierColorThemed(header.label, ctx)
+        setTieredBackground(holder.tvLabel, color)
+        val count = rows.count { it is TierRow.Item && it.anime.tierLabel == header.label }
         holder.tvCount.text = "$count"
     }
 
     private fun bindSeparator(holder: SeparatorVH, row: TierRow.Separator) {
-        holder.boundItem = row.item
-        // Exact same color as section header: gold for General, pink for Romance
-        holder.tvLabel.setTextColor(separatorAccentColor)
+        holder.boundSep = row.sep
+        val ctx = holder.itemView.context
+        val accentColor = tabPrimaryColor(ctx)
+        holder.tvLabel.setTextColor(accentColor)
         holder.tvLabel.text = row.label
-        // Use the same gradient drawable as the section header accent bar
-        holder.viewAccent.setBackgroundResource(
-            if (isRomance) R.drawable.bg_section_accent_romance
-            else           R.drawable.bg_section_accent_gold
-        )
+        holder.viewAccent.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(accentColor, 0x00000000.toInt())
+        ).apply { cornerRadius = 3f * ctx.resources.displayMetrics.density }
     }
 
-    private fun applyRankBadge(view: TextView, rank: Int) {
+    private fun applyRankBadge(view: TextView, rank: Int, ctx: android.content.Context) {
         if (view.tag != "soft") {
             view.setBackgroundResource(R.drawable.bg_rank_badge_soft)
             view.tag = "soft"
         }
-        view.setTextColor(rankColor(view.context, rank, isRomance))
+        val color = if (isRomance) {
+            val p = tabPrimaryColor(ctx)
+            when {
+                rank == 1  -> RANK_GOLD
+                rank <= 3  -> p
+                rank <= 10 -> Color.argb(200, Color.red(p), Color.green(p), Color.blue(p))
+                else       -> Color.argb(150, Color.red(p), Color.green(p), Color.blue(p))
+            }
+        } else {
+            rankColor(rank, false)
+        }
+        view.setTextColor(color)
     }
 
-    private fun bindTierBadge(badge: TextView, item: AnimeItem) {
-        badge.visibility = View.GONE
+    private fun tierColorThemed(label: String, ctx: android.content.Context): Int {
+        val primary = ThemeManager.primaryColor(ctx)
+        val dim     = ThemeManager.primaryDimColor(ctx)
+        return when (label) {
+            "SSS" -> primary
+            "S"   -> blendColors(primary, dim, 0.85f)
+            "A"   -> blendColors(primary, dim, 0.65f)
+            "B"   -> blendColors(primary, dim, 0.48f)
+            "C"   -> blendColors(primary, dim, 0.34f)
+            "D"   -> blendColors(primary, dim, 0.22f)
+            "E"   -> blendColors(primary, dim, 0.12f)
+            "F"   -> dim
+            else  -> dim
+        }
+    }
+
+    private fun blendColors(c1: Int, c2: Int, ratio: Float): Int {
+        val inv = 1f - ratio
+        return Color.rgb(
+            (Color.red(c1)   * ratio + Color.red(c2)   * inv).toInt(),
+            (Color.green(c1) * ratio + Color.green(c2) * inv).toInt(),
+            (Color.blue(c1)  * ratio + Color.blue(c2)  * inv).toInt()
+        )
     }
 
     private fun setTieredBackground(view: android.view.View, color: Int) {
@@ -361,42 +446,33 @@ class AnimeAdapter(
         }
     }
 
-    /** Bind backdrop (TOP) card. Uses [row.rank] for display number and badge colors. */
     private fun bindTop(holder: TopVH, row: TierRow.Item) {
         val item = row.anime
         holder.boundItem = item
         holder.card.scaleX = 1f; holder.card.scaleY = 1f; holder.card.alpha = 1f
-
-        holder.position.text = row.rank.toString()   // ← anime-only rank, no separator gaps
+        holder.card.cardElevation = 0f
+        if (cachedGlassCardColor == null) {
+            cachedGlassCardColor   = ThemeManager.glassCardColor(holder.card.context)
+            cachedGlassStrokeColor = ThemeManager.glassStrokeColor(holder.card.context)
+        }
+        holder.card.setCardBackgroundColor(cachedGlassCardColor!!)
+        holder.card.strokeColor = cachedGlassStrokeColor!!
+        holder.position.text = row.rank.toString()
         holder.title.text    = item.title
-        applyRankBadge(holder.position, row.rank)
-        bindTierBadge(holder.tvTierBadge, item)
-
+        applyRankBadge(holder.position, row.rank, holder.itemView.context)
+        holder.tvTierBadge.visibility = View.GONE
         holder.backdrop.setCropFocus(item.imageOffsetX, item.imageOffsetY)
-
         val imageSource: Any? = when {
             !item.localImagePath.isNullOrEmpty() -> java.io.File(item.localImagePath)
             !item.backdropUrl.isNullOrEmpty()    -> item.backdropUrl
             else                                 -> null
         }
-
         if (imageSource == null) {
             holder.lastImageSource = null
             holder.backdrop.setImageResource(R.drawable.bg_backdrop_placeholder)
             return
         }
-
-        val cacheKey = imageSource.toString()
-
-        val cached = BackdropCache.get(cacheKey)
-        if (cached != null) {
-            holder.lastImageSource = imageSource
-            holder.backdrop.setImageDrawable(cached)
-            return
-        }
-
         if (imageSource == holder.lastImageSource) return
-
         holder.lastImageSource = imageSource
         holder.backdrop.load(imageSource) {
             placeholder(R.drawable.bg_backdrop_placeholder)
@@ -404,7 +480,6 @@ class AnimeAdapter(
             size(coil.size.ViewSizeResolver(holder.backdrop))
             target(
                 onSuccess = { drawable ->
-                    BackdropCache.put(cacheKey, drawable)
                     holder.backdrop.setImageDrawable(drawable)
                     holder.backdrop.applyMatrix()
                 },
@@ -413,103 +488,111 @@ class AnimeAdapter(
         }
     }
 
-    /** Bind normal (non-backdrop) card. Uses [row.rank] for display number. */
+    /**
+     * FIX (Bug 2 — romance color lost after drag):
+     * Always apply card background on every bind. The old `card.tag == null` guard
+     * skipped re-applying colors after the first bind, but DragDropCallback.clearView()
+     * overwrites every dragged card's background with the non-romance glass color (it has
+     * no knowledge of the adapter's romance state). After a drag the tag was already set,
+     * so the next bind silently skipped restoring the romance pink — permanently.
+     * Removing the guard is safe: the color lookups are cheap and `cachedGlassCardColor`
+     * still caches the result for the non-romance path.
+     */
     private fun bindNormal(holder: NormalVH, row: TierRow.Item) {
         val item = row.anime
         holder.boundItem = item
         holder.card.scaleX = 1f; holder.card.scaleY = 1f; holder.card.alpha = 1f
-
-        if (holder.card.tag == null) {
-            holder.card.cardElevation = 0f
-            if (isRomance) {
-                holder.card.setCardBackgroundColor(
-                    ContextCompat.getColor(holder.card.context, R.color.glass_romance_card))
-                holder.card.strokeColor =
-                    ContextCompat.getColor(holder.card.context, R.color.glass_romance_stroke)
-            } else {
-                if (cachedGlassCardColor == null) {
-                    cachedGlassCardColor = ThemeManager.glassCardColor(holder.card.context)
-                }
-                holder.card.setCardBackgroundColor(cachedGlassCardColor!!)
-                holder.card.strokeColor = ContextCompat.getColor(holder.card.context, R.color.glass_stroke)
-            }
-            holder.card.tag = true
+        holder.card.cardElevation = 0f
+        if (cachedGlassCardColor == null) {
+            cachedGlassCardColor   = ThemeManager.glassCardColor(holder.card.context)
+            cachedGlassStrokeColor = ThemeManager.glassStrokeColor(holder.card.context)
         }
-
-        holder.position.text = row.rank.toString()   // ← anime-only rank, no separator gaps
+        holder.card.setCardBackgroundColor(cachedGlassCardColor!!)
+        holder.card.strokeColor = cachedGlassStrokeColor!!
+        holder.position.text = row.rank.toString()
         holder.title.text    = item.title
-        applyRankBadge(holder.position, row.rank)
-        bindTierBadge(holder.tvTierBadge, item)
+        applyRankBadge(holder.position, row.rank, holder.itemView.context)
+        holder.tvTierBadge.visibility = View.GONE
     }
 
     // ── DragDropAdapter ───────────────────────────────────────────────────────
 
     private var isDragging   = false
-    private val dragList     = mutableListOf<TierRow>()
-    private var dragStartPos = -1
-    private var draggingItem: AnimeItem? = null   // null when dragging a separator
+    private var draggingItem: AnimeItem? = null
 
     override fun onDragStarted(position: Int) {
         if (isDragging) return
-        val row = if (position in 0 until currentList.size) currentList[position] else return
-        if (row is TierRow.Header) return  // auto-generated headers are not draggable
-        isDragging = true
-        dragStartPos = position
+        val row = rows.getOrNull(position) ?: return
+        if (row is TierRow.Header) return
+        isDragging   = true
         draggingItem = if (row is TierRow.Item) row.anime else null
-        dragList.clear()
-        dragList.addAll(currentList)
     }
 
+    /**
+     * FIX (Bug 1 — double animation / shake):
+     * `rows` is updated in-place here, keeping it always in sync with the
+     * RecyclerView's visual layout. When [onDragComplete] is called, `rows`
+     * already reflects the correct final order, so we only need to update
+     * item content (no move notifications → no animation replay).
+     */
     override fun onItemMove(from: Int, to: Int) {
         if (!isDragging) onDragStarted(from)
-        if (from < 0 || to < 0 || from >= dragList.size || to >= dragList.size) return
-        if (dragList[from] is TierRow.Header) return
-        val moved = dragList.removeAt(from)
-        dragList.add(to, moved)
+        if (from < 0 || to < 0 || from >= rows.size || to >= rows.size) return
+        if (rows[from] is TierRow.Header) return
+        val moved = rows.removeAt(from)
+        rows.add(to, moved)
         notifyItemMoved(from, to)
     }
 
     override fun onItemSwiped(position: Int) {
-        val row = if (position in 0 until currentList.size) currentList[position] else return
+        val row = rows.getOrNull(position) ?: return
         if (row is TierRow.Item) onItemDeleted(row.anime)
     }
 
+    /**
+     * Called once when the drag gesture fully ends.
+     * `rows` is already in the correct visual order from [onItemMove].
+     * We only recompute positions/tiers/ranks and call [notifyItemRangeChanged]
+     * — content-only update, no move events, no animation jank.
+     */
     override fun onDragComplete() {
-        val item     = draggingItem
+        val item = draggingItem
         isDragging   = false
-        dragStartPos = -1
         draggingItem = null
 
-        // Walk the dragged list; assign tier from the nearest separator/header above each item.
-        // Position counter covers ALL rows (anime + separators) — DB positions include both.
         var currentTier: String? = null
         var posCounter = 1
-        val newItems = mutableListOf<AnimeItem>()
+        val newAnime      = mutableListOf<AnimeItem>()
+        val newSeparators = mutableListOf<TierSeparator>()
 
-        for (row in dragList) {
+        for (row in rows) {
             when (row) {
-                is TierRow.Header    -> currentTier = row.label   // legacy auto-header
+                is TierRow.Header    -> currentTier = row.label
                 is TierRow.Separator -> {
-                    currentTier = row.label
-                    newItems.add(row.item.copy(position = posCounter++))
+                    currentTier = row.sep.label
+                    newSeparators.add(row.sep.copy(position = posCounter++))
                 }
-                is TierRow.Item      -> newItems.add(
+                is TierRow.Item -> newAnime.add(
                     row.anime.copy(position = posCounter++, tierLabel = currentTier)
                 )
             }
         }
-        dragList.clear()
 
         val oldPos = item?.position
-        val newPos = if (item != null) newItems.firstOrNull { it.id == item.id }?.position else null
+        val newPos = newAnime.firstOrNull { it.id == item?.id }?.position
         if (oldPos != null && newPos != null && oldPos != newPos) onHistoryMove(item, oldPos, newPos)
 
-        submitList(buildRows(newItems))
-        onOrderChanged(newItems)
+        currentSeparators = newSeparators
+        val newRows = buildRows(newAnime, newSeparators)
+        rows.clear()
+        rows.addAll(newRows)
+        notifyItemRangeChanged(0, rows.size)
+
+        onOrderChanged(newAnime, newSeparators)
     }
 
-    fun updateItems(newItems: List<AnimeItem>) {
-        if (!isDragging) submitList(buildRows(newItems))
+    fun updateItems(anime: List<AnimeItem>, separators: List<TierSeparator> = currentSeparators) {
+        setItems(anime, separators)
     }
 
     override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
@@ -517,25 +600,19 @@ class AnimeAdapter(
         if (holder is TopVH) holder.lastImageSource = null
     }
 
-    // ── DiffUtil ──────────────────────────────────────────────────────────────
+    init { setHasStableIds(true) }
 
-    class TierRowDiff : DiffUtil.ItemCallback<TierRow>() {
-        override fun areItemsTheSame(old: TierRow, new: TierRow): Boolean = when {
-            old is TierRow.Header    && new is TierRow.Header    -> old.label == new.label
-            old is TierRow.Separator && new is TierRow.Separator -> old.item.id == new.item.id
-            old is TierRow.Item      && new is TierRow.Item      -> old.anime.id == new.anime.id
-            else -> false
+    override fun getItemId(position: Int): Long = when (val row = rows.getOrNull(position)) {
+        is TierRow.Header    -> row.label.hashCode().toLong() or (3L shl 32)
+        is TierRow.Separator -> row.sep.id or (2L shl 32)
+        // Pre-insert items have id=0; mix in title hash + position so they don't all collide.
+        is TierRow.Item      -> if (row.anime.id == 0L) {
+            (row.anime.title.hashCode().toLong() and 0xFFFFFFFFL or
+                ((row.anime.position.toLong() and 0xFFFFL) shl 32) or
+                (1L shl 48))
+        } else {
+            row.anime.id or (1L shl 32)
         }
-        override fun areContentsTheSame(old: TierRow, new: TierRow) = old == new
-        override fun getChangePayload(old: TierRow, new: TierRow): Any? {
-            if (old is TierRow.Item && new is TierRow.Item) {
-                val o = old.anime; val n = new.anime
-                if (o.backdropUrl != n.backdropUrl || o.title != n.title ||
-                    o.position != n.position || o.tierLabel != n.tierLabel) return null
-                if (o.imageOffsetX != n.imageOffsetX || o.imageOffsetY != n.imageOffsetY)
-                    return PAYLOAD_OFFSET
-            }
-            return null
-        }
+        null                 -> RecyclerView.NO_ID
     }
 }

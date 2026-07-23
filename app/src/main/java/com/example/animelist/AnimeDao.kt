@@ -107,7 +107,7 @@ interface AnimeDao {
 
     @Transaction
     suspend fun replaceAll(items: List<AnimeItem>) {
-        ListType.values().forEach { deleteByType(it.name) }
-        insertAll(items)
+        ListType.entries.forEach { deleteByType(it.name) }
+        if (items.isNotEmpty()) insertAll(items)
     }
 }

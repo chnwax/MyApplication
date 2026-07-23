@@ -24,14 +24,13 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:text="SEKCJA"
-        android:textSize="10sp"
+        android:text="@string/label_sekcja"
+        android:textSize="@dimen/text_label"
         android:textStyle="bold"
         android:textColor="?attr/colorTertiary"
         android:fontFamily="sans-serif-medium"
         android:letterSpacing="0.20" />
 
-    <!-- Search button (on right, first) -->
     <ImageView
         android:id="@+id/btnSearch"
         android:layout_width="36dp"
@@ -43,9 +42,10 @@
         android:alpha="0.7"
         android:clickable="true"
         android:focusable="true"
+        android:visibility="visible"
+        android:contentDescription="@string/cd_szukaj_na_liscie"
         android:background="?attr/selectableItemBackgroundBorderless" />
 
-    <!-- Scroll down button (rightmost) -->
     <ImageView
         android:id="@+id/btnScroll"
         android:layout_width="36dp"
@@ -57,6 +57,8 @@
         android:alpha="0.5"
         android:clickable="true"
         android:focusable="true"
+        android:visibility="visible"
+        android:contentDescription="@string/cd_przewin_do_sekcji"
         android:background="?attr/selectableItemBackgroundBorderless" />
 
 </LinearLayout>

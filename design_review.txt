@@ -1,0 +1,285 @@
+AnimeApp — Design Review & Propositions
+========================================
+Date: 2026-04-26
+
+=== CRITICAL (breaks things) ===
+
+1. Theme switching is fake
+   Problem: 16 themes defined in XML, zero work at runtime. Drawables (46+ files) hardcoded
+   to Warm Stone palette. Layout files have 14 hardcoded hex values (#c9a86c, #a78bfa,
+   #7dd4de, #FFF5EEE5, etc.). User picks theme → nothing changes in UI.
+   How to fix:
+   - In every drawable XML (bg_*.xml, ic_*.xml), replace literal hex colors with
+     ?attr/colorPrimary, ?attr/colorSurface, ?attr/colorBgCard, etc.
+   - In layout XMLs, replace hardcoded hex with named @color/ tokens that exist in
+     values/colors.xml (e.g. #c9a86c → @color/tier_gold_accent, #a78bfa → @color/accent_purple).
+   - Add missing named color resources for any hex without a token.
+   Effort: 4-6h
+
+2. values-night/ incomplete
+   Problem: Only 2 of 16 themes defined in values-night/. Romance color variants
+   (col_romance_light, col_romance_soft, bg_romance_*, glass_romance_*) missing → night
+   mode shows wrong romance palette.
+   How to fix:
+   - Copy all 16 theme color blocks from values/colors.xml into values-night/colors.xml
+     with night-appropriate (darker, more muted) variants.
+   - Add missing romance night colors:
+       col_romance_light, col_romance_soft, bg_romance_deep,
+       bg_romance_surface, bg_romance_card, glass_romance_card, glass_romance_stroke
+   Effort: 1-2h
+
+3. Hardcoded Polish text in XML layouts
+   Problem: strings.xml has only 9 entries. Actual UI has hundreds of hardcoded Polish
+   strings across every layout file. Breaks i18n and dark-mode string testing.
+   How to fix:
+   - Run `grep -r 'android:text="[^@]' app/src/main/res/layout/` to find all instances.
+   - Extract each string to res/values/strings.xml with a descriptive key.
+   - Replace inline text with @string/key_name.
+   Effort: 3-4h
+
+=== HIGH (hurts UX badly) ===
+
+4. No undo after delete
+   Problem: All three list fragments (WatchlistFragment:284, TierListFragment:368,
+   RomanceListFragment:369) — delete is instant after confirm dialog, no Snackbar undo.
+   Users lose items accidentally.
+   How to fix:
+   - Remove confirm dialog (redundant if undo exists).
+   - After delete, show Snackbar with "Undo" action (5s timeout).
+   - In ViewModel, keep a single-slot undoBuffer: AnimeItem? variable.
+   - Undo action calls viewModel.undoLastDelete() which re-inserts at original position.
+   Effort: 1h
+
+5. Sort preference resets on config change
+   Problem: WatchlistFragment:43-44 stores sort mode in instance variable → lost on
+   rotation or process death.
+   How to fix:
+   - Move sortMode field into AnimeViewModel (or a WatchlistViewModel).
+   - Expose as StateFlow<SortMode>.
+   - Fragment reads from VM and updates on change.
+   Effort: 30min
+
+6. fragment_settings.xml is 875 lines
+   Problem: One monster file with 6 tab layouts all visibility-toggled. Maintenance
+   nightmare, inflates entire tree even for unused tabs.
+   How to fix:
+   - Create 6 Fragment classes: BackupFragment, HistoryFragment, ImagesFragment,
+     AnimeFragment, DataFragment, ThemeFragment.
+   - Replace the FrameLayout tab content containers with a ViewPager2 or manual
+     fragment transactions on tab click.
+   - Delete the 6 ScrollView blocks from fragment_settings.xml.
+   Effort: 4-6h
+
+7. Duplicate header layouts (3 nearly-identical files)
+   Problem: item_romance_header.xml, item_tier_header.xml, item_watchlist_header.xml
+   have identical structure with minor color/text differences — 3x code to maintain.
+   How to fix:
+   - Create one item_list_header.xml with all button slots.
+   - Parameterize accent color and title via data binding or ViewHolder bind() method.
+   - Delete the 3 originals.
+   Effort: 2-3h
+
+8. Fixed heights break small screens
+   Problem: item_anime_grid height = 160dp fixed. dialog_search_anime RecyclerView
+   height = 340dp fixed. Clips content on small devices.
+   How to fix:
+   - item_anime_grid: Use a ConstraintLayout with 16:9 or 2:3 aspect ratio constraint
+     instead of fixed height (app:layout_constraintDimensionRatio="2:3").
+   - dialog_search_anime RecyclerView: Remove hardcoded height, use
+     android:layout_height="wrap_content" with a maxHeight via a custom view or
+     set maxHeight programmatically from window height (50% of screen).
+   Effort: 1h
+
+=== MEDIUM (polish / security) ===
+
+9. API key stored plaintext
+   Problem: AiRecommendFragment:74-76 saves Gemini key to SharedPreferences unencrypted.
+   How to fix:
+   - Add dependency: androidx.security:security-crypto:1.1.0-alpha06
+   - Replace SharedPreferences with EncryptedSharedPreferences:
+       EncryptedSharedPreferences.create(
+           context, "secure_prefs",
+           MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+           EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+           EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+       )
+   Effort: 1h
+
+10. Silent failures swallowed
+    Problem:
+    - AnimeViewModel:377 — auto-backup catch block is empty (catch (_: Exception) {}).
+    - AnimeRepository:84 — backdrop preload ignores all exceptions.
+    Users have no idea when backup fails.
+    How to fix:
+    - AnimeViewModel: emit a backup error event via SharedFlow<String> (error message).
+    - MainActivity observes it and shows a Snackbar/Toast.
+    - Keep backdrop preload silent (background optimization) but log to Logcat at minimum.
+    Effort: 1h
+
+11. Synopsis fetch has no timeout
+    Problem: AnimeDetailBottomSheet:103-124 — async API call, no timeout. Can hang
+    indefinitely. AiRecommendFragment has 90s timeout (good model).
+    How to fix:
+    - In JikanService or the OkHttpClient builder used by bottom sheet, set:
+        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+    - Or wrap coroutine call: withTimeout(15_000L) { fetchSynopsis(malId) }
+    - On timeout, show "Nie udało się pobrać opisu" and hide progress bar.
+    Effort: 30min
+
+12. Import allows duplicates
+    Problem: WatchlistFragment:311 and TierListFragment:302 — no duplicate check on
+    paste import. Silent duplicate creation.
+    How to fix:
+    - In repository import function, before inserting, query existing titles.
+    - Filter import list: only insert if title (case-insensitive) not already in DB.
+    - Show result: "Dodano X, pominięto Y duplikatów."
+    Effort: 1h
+
+13. No accessibility
+    Problem: 50+ icon views missing contentDescription. Custom tab bar in activity_main
+    not semantic. Images have contentDescription="@null". Screen readers get nothing.
+    How to fix:
+    - Add contentDescription to every ImageView/ImageButton that is interactive.
+    - For purely decorative images, keep contentDescription="@null" but add
+      android:importantForAccessibility="no".
+    - Replace custom LinearLayout tab bar in activity_main with Material TabLayout
+      (handles a11y automatically).
+    - Add android:hint or android:labelFor to all TextInputLayouts.
+    Effort: 2-3h
+
+=== LOW (cleanup) ===
+
+14. No dimens.xml
+    Problem: Padding values (12dp, 14dp, 16dp, 18dp, 20dp, 22dp, 24dp, 28dp) all
+    hardcoded inline with no consistent scale.
+    How to fix:
+    - Create res/values/dimens.xml.
+    - Define a spacing scale: spacing_xs=4dp, spacing_sm=8dp, spacing_md=16dp,
+      spacing_lg=24dp, spacing_xl=32dp.
+    - Define corner radii: corner_card=18dp, corner_dialog=20dp, corner_button=17dp.
+    - Define text sizes: text_label=10sp, text_body=14sp, text_title=22sp, etc.
+    - Do a find-replace pass over layouts.
+    Effort: 2-3h
+
+15. Symbol text as button labels
+    Problem: "↕", "🔍", "⋮", "+" used as android:text on buttons. Should be vector
+    drawables with contentDescription for accessibility and consistent rendering.
+    How to fix:
+    - Use Material Icons (ic_sort, ic_search, ic_more_vert, ic_add) via
+      app:icon on MaterialButton or android:src on ImageButton.
+    - Set android:text="" and add contentDescription.
+    Effort: 1h
+
+16. item_separator.xml duplicates item_section_header.xml
+    Problem: Code comment in item_separator.xml even says "wygląda identycznie jak
+    item_section_header.xml, bez btnSearch i btnScroll." Dead duplication.
+    How to fix:
+    - In item_section_header.xml, make btnSearch and btnScroll visibility="gone" by default.
+    - Set their visibility to VISIBLE programmatically where needed.
+    - Delete item_separator.xml.
+    Effort: 30min
+
+17. TierList/RomanceList have no empty state
+    Problem: WatchlistFragment shows tvEmpty when list is empty. TierListFragment and
+    RomanceListFragment show nothing — user sees blank screen.
+    How to fix:
+    - Add a TextView (or empty state view) to fragment_tier_list.xml and
+      fragment_romance_list.xml (same pattern as fragment_watchlist.xml:tvEmpty).
+    - In each fragment's list observer, toggle visibility same as WatchlistFragment:138.
+    Effort: 30min
+
+=== PRIORITY ORDER ===
+
+Priority | Task                                      | Effort
+---------|-------------------------------------------|--------
+1        | Parameterize drawables → theme attrs      | 4-6h
+2        | Replace layout hex with @color/ tokens    | 2-3h
+3        | Complete values-night/                    | 1-2h
+4        | Undo Snackbar on delete                   | 1h
+5        | Persist sort mode in ViewModel            | 30min
+6        | Encrypt API key                           | 1h
+7        | Add timeout to bottom sheet fetch         | 30min
+8        | Duplicate check on import                 | 1h
+9        | Extract strings to strings.xml            | 3-4h
+10       | Split settings into 6 fragments           | 4-6h
+11       | Merge duplicate header layouts            | 2-3h
+12       | Fix hardcoded heights                     | 1h
+13       | Add accessibility contentDescriptions     | 2-3h
+14       | Add dimens.xml                            | 2-3h
+15       | Replace symbol buttons with icons         | 1h
+16       | Remove item_separator.xml duplication     | 30min
+17       | Add empty states to tier/romance lists    | 30min
+
+Total estimated: ~26-38h
+
+
+
+  ┌───────────────────────────────────┬───────────────────────────────────────────────────────┬────────┐
+  │                 #                 │                        Change                         │ Status │
+  ├───────────────────────────────────┼───────────────────────────────────────────────────────┼────────┤
+  │ Empty states (TierList + Romance) │ Added tvEmpty to both XMLs, toggle in observers       │ ✅     │
+  ├───────────────────────────────────┼───────────────────────────────────────────────────────┼────────┤
+  │ Bottom sheet timeout              │ 15s withTimeout, shows "Przekroczono czas połączenia" │ ✅     │
+  ├───────────────────────────────────┼───────────────────────────────────────────────────────┼────────┤
+  │ Sort mode persist                 │ Saved to savedInstanceState, restored on rotation     │ ✅     │
+  ├───────────────────────────────────┼───────────────────────────────────────────────────────┼────────┤
+  │ Import dedup                      │ Skips titles already in list (case-insensitive)       │ ✅     │
+  ├───────────────────────────────────┼───────────────────────────────────────────────────────┼────────┤
+  │ Backup silent failure             │ Now logs to Logcat instead of swallowing              │ ✅     │
+  └───────────────────────────────────┴───────────────────────────────────────────────────────┴────────┘
+
+  ┌─────────────────────────────────────────────────────────────────┬────────┐
+  │                             Change                              │ Status │
+  ├─────────────────────────────────────────────────────────────────┼────────┤
+  │ dialog_search_anime RecyclerView: 340dp → wrap_content          │ ✅     │
+  ├─────────────────────────────────────────────────────────────────┼────────┤
+  │ security-crypto dep added to gradle + TOML                      │ ✅     │
+  ├─────────────────────────────────────────────────────────────────┼────────┤
+  │ Gemini API key → EncryptedSharedPreferences ("anime_ai_secure") │ ✅     │
+  ├─────────────────────────────────────────────────────────────────┼────────┤
+  │ AnimeDetailBottomSheet reads key from encrypted prefs too       │ ✅     │
+  └─────────────────────────────────────────────────────────────────┴────────┘
+
+    Remaining from review:
+    - Undo Snackbar (complex)
+    - Accessibility contentDescriptions
+    - Extract strings to strings.xml (tedious)
+    - Split settings into 6 fragments (big)
+    - Merge duplicate header layouts
+    - dimens.xml
+    - Symbol buttons → icon drawables (need new drawables first)
+
+
+
+    This session summary:
+
+    ┌─────┬─────────────────────────────────────────────────────────┬────────────────────────┐
+    │  #  │                          Task                           │         Status         │
+    ├─────┼─────────────────────────────────────────────────────────┼────────────────────────┤
+    │ 4   │ Undo Snackbar (VM + 3 fragments)                        │ ✅                     │
+    ├─────┼─────────────────────────────────────────────────────────┼────────────────────────┤
+    │ 14  │ dimens.xml + textSize/cornerRadius tokens in 20 layouts │ ✅                     │
+    ├─────┼─────────────────────────────────────────────────────────┼────────────────────────┤
+    │ 13  │ Accessibility contentDescriptions (10 files)            │ ✅                     │
+    ├─────┼─────────────────────────────────────────────────────────┼────────────────────────┤
+    │ 15  │ Symbol buttons → 5 vector drawables + 3 headers         │ ✅                     │
+    ├─────┼─────────────────────────────────────────────────────────┼────────────────────────┤
+    │ 9   │ Extract strings to strings.xml                          │ ✅   │
+    └─────┴─────────────────────────────────────────────────────────┴────────────────────────┘
+
+     Check if Extract strings to strings.xm  is done
+
+    Still untouched from review:
+    - Theme switching (CRITICAL, hardcoded hex in drawables/layouts)✅
+    - values-night/ incomplete✅
+    - Merge header layouts
+    - Split settings into 6 fragments
+    - item_separator.xml dedup✅
+
+
+
+    Two  tasks remaining:
+     1. Header merge — merge item_tier_header.xml + item_romance_header.xml into item_list_header.xml, update adapters✅
+     2. Settings split — split SettingsFragment.kt (1011 lines) into 6 sub-fragments (BackupSettingsFragment,
+      HistorySettingsFragment, ImagesSettingsFragment, AnimeSettingsFragment, DataSettingsFragment, ThemeSettingsFragment)✅

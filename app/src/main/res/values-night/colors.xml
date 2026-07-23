@@ -223,4 +223,78 @@
     <color name="th_crystal_stroke">#25A890C0</color>
     <color name="th_crystal_outline">#2E2A3E</color>
 
+    <!-- 12. Abyss — electric deep blue -->
+    <color name="th_abyss_deep">#080E1A</color>
+    <color name="th_abyss_surface">#0D1629</color>
+    <color name="th_abyss_card">#132038</color>
+    <color name="th_abyss_card_el">#1A2D4E</color>
+    <color name="th_abyss_glass">#9C132038</color>
+    <color name="th_abyss_primary">#00D4FF</color>
+    <color name="th_abyss_primary_dim">#0099BB</color>
+    <color name="th_abyss_secondary">#7B68EE</color>
+    <color name="th_abyss_tertiary">#00FFB3</color>
+    <color name="th_abyss_stroke">#4000D4FF</color>
+    <color name="th_abyss_outline">#1A2D4E</color>
+
+    <!-- 13. Synthwave — neon 80s pink/purple -->
+    <color name="th_synth_deep">#0D0013</color>
+    <color name="th_synth_surface">#18001F</color>
+    <color name="th_synth_card">#24002E</color>
+    <color name="th_synth_card_el">#30003C</color>
+    <color name="th_synth_glass">#9C24002E</color>
+    <color name="th_synth_primary">#FF0080</color>
+    <color name="th_synth_primary_dim">#BB0060</color>
+    <color name="th_synth_secondary">#BF00FF</color>
+    <color name="th_synth_tertiary">#FFE600</color>
+    <color name="th_synth_stroke">#40FF0080</color>
+    <color name="th_synth_outline">#30003C</color>
+
+    <!-- 14. Tokyo Night — VS Code–inspired indigo -->
+    <color name="th_tokyo_deep">#1A1B26</color>
+    <color name="th_tokyo_surface">#24283B</color>
+    <color name="th_tokyo_card">#2F3551</color>
+    <color name="th_tokyo_card_el">#3B4166</color>
+    <color name="th_tokyo_glass">#9C2F3551</color>
+    <color name="th_tokyo_primary">#7AA2F7</color>
+    <color name="th_tokyo_primary_dim">#3D59A1</color>
+    <color name="th_tokyo_secondary">#BB9AF7</color>
+    <color name="th_tokyo_tertiary">#E0AF68</color>
+    <color name="th_tokyo_stroke">#507AA2F7</color>
+    <color name="th_tokyo_outline">#3B4166</color>
+
+    <!-- 15. Crimson — deep dark red -->
+    <color name="th_crimson_deep">#120404</color>
+    <color name="th_crimson_surface">#1E0808</color>
+    <color name="th_crimson_card">#2C0E0E</color>
+    <color name="th_crimson_card_el">#3A1414</color>
+    <color name="th_crimson_glass">#9C2C0E0E</color>
+    <color name="th_crimson_primary">#FF4444</color>
+    <color name="th_crimson_primary_dim">#BB2222</color>
+    <color name="th_crimson_secondary">#FF8C69</color>
+    <color name="th_crimson_tertiary">#FFD700</color>
+    <color name="th_crimson_stroke">#40FF4444</color>
+    <color name="th_crimson_outline">#3A1414</color>
+
+    <!-- 16. Jade — deep teal/jade green -->
+    <color name="th_jade_deep">#041210</color>
+    <color name="th_jade_surface">#091E1A</color>
+    <color name="th_jade_card">#0F2A25</color>
+    <color name="th_jade_card_el">#163830</color>
+    <color name="th_jade_glass">#9C0F2A25</color>
+    <color name="th_jade_primary">#00D4A0</color>
+    <color name="th_jade_primary_dim">#009970</color>
+    <color name="th_jade_secondary">#50E3C2</color>
+    <color name="th_jade_tertiary">#F5A623</color>
+    <color name="th_jade_stroke">#4000D4A0</color>
+    <color name="th_jade_outline">#163830</color>
+
+    <!-- Romance extended tokens — night variants -->
+    <color name="col_romance_light">#D4AAAA</color>
+    <color name="col_romance_soft">#2A1E1E</color>
+    <color name="bg_romance_deep">#160C10</color>
+    <color name="bg_romance_surface">#1E1218</color>
+    <color name="bg_romance_card">#2A1820</color>
+    <color name="glass_romance_card">#9C2A1820</color>
+    <color name="glass_romance_stroke">#40C29090</color>
+
 </resources>

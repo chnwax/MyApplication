@@ -38,6 +38,7 @@
         <item name="textAppearanceHeadlineLarge">@style/TextAppearance.AnimeApp.Title</item>
         <item name="textAppearanceLabelSmall">@style/TextAppearance.AnimeApp.Label</item>
         <item name="materialCardViewStyle">@style/CardStyle.AnimeApp</item>
+        <item name="bottomSheetDialogTheme">@style/BottomSheetDialogTheme</item>
         <!-- Dialog button styles applied at theme level — avoids ThemeOverlay isMaterial3Theme issue -->
         <item name="buttonBarPositiveButtonStyle">@style/PositiveButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/NegativeButton</item>
@@ -361,6 +362,64 @@
         <item name="colorGlassStroke">@color/th_jade_stroke</item>
     </style>
 
+    <!-- 18. Teal Stone — ocean teal warm dark -->
+    <style name="Theme.AnimeApp.TealStone" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_teal_primary</item>
+        <item name="colorPrimaryContainer">@color/th_teal_primary_dim</item>
+        <item name="colorSecondary">@color/th_teal_secondary</item>
+        <item name="colorTertiary">@color/th_teal_tertiary</item>
+        <item name="colorOutline">@color/th_teal_outline</item>
+        <item name="android:windowBackground">@color/th_teal_deep</item>
+        <item name="colorSurface">@color/th_teal_surface</item>
+        <item name="colorSurfaceVariant">@color/th_teal_card</item>
+        <item name="android:statusBarColor">@color/th_teal_deep</item>
+        <item name="android:navigationBarColor">@color/th_teal_surface</item>
+        <item name="colorBgDeep">@color/th_teal_deep</item>
+        <item name="colorBgSurface">@color/th_teal_surface</item>
+        <item name="colorBgCard">@color/th_teal_card</item>
+        <item name="colorBgCardElevated">@color/th_teal_card_el</item>
+        <item name="colorGlassCard">@color/th_teal_glass</item>
+        <item name="colorGlassStroke">@color/th_teal_stroke</item>
+    </style>
+
+    <!-- 17. Sakura — cherry blossom pink -->
+    <style name="Theme.AnimeApp.Sakura" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/th_sakura_primary</item>
+        <item name="colorPrimaryContainer">@color/th_sakura_primary_dim</item>
+        <item name="colorSecondary">@color/th_sakura_secondary</item>
+        <item name="colorTertiary">@color/th_sakura_tertiary</item>
+        <item name="colorOutline">@color/th_sakura_outline</item>
+        <item name="android:windowBackground">@color/th_sakura_deep</item>
+        <item name="colorSurface">@color/th_sakura_surface</item>
+        <item name="colorSurfaceVariant">@color/th_sakura_card</item>
+        <item name="android:statusBarColor">@color/th_sakura_deep</item>
+        <item name="android:navigationBarColor">@color/th_sakura_surface</item>
+        <item name="colorBgDeep">@color/th_sakura_deep</item>
+        <item name="colorBgSurface">@color/th_sakura_surface</item>
+        <item name="colorBgCard">@color/th_sakura_card</item>
+        <item name="colorBgCardElevated">@color/th_sakura_card_el</item>
+        <item name="colorGlassCard">@color/th_sakura_glass</item>
+        <item name="colorGlassStroke">@color/th_sakura_stroke</item>
+    </style>
+
+    <!-- Settings Dark — hardcoded neutral dark for all settings screens -->
+    <style name="Theme.AnimeApp.SettingsDark" parent="Theme.AnimeApp">
+        <item name="colorPrimary">@color/settings_primary</item>
+        <item name="colorPrimaryContainer">@color/settings_primary_dim</item>
+        <item name="colorOutline">@color/settings_outline</item>
+        <item name="android:windowBackground">@color/settings_deep</item>
+        <item name="colorSurface">@color/settings_surface</item>
+        <item name="colorSurfaceVariant">@color/settings_card</item>
+        <item name="android:statusBarColor">@color/settings_deep</item>
+        <item name="android:navigationBarColor">@color/settings_surface</item>
+        <item name="colorBgDeep">@color/settings_deep</item>
+        <item name="colorBgSurface">@color/settings_surface</item>
+        <item name="colorBgCard">@color/settings_card</item>
+        <item name="colorBgCardElevated">@color/settings_card_el</item>
+        <item name="colorGlassCard">@color/settings_glass</item>
+        <item name="colorGlassStroke">@color/settings_stroke</item>
+    </style>
+
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!--  COMPONENT STYLES                                                  -->
     <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -503,6 +562,29 @@
         <item name="android:paddingEnd">18dp</item>
         <item name="android:backgroundTint">#108AB5A2</item>
         <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <!-- Bottom Sheet -->
+    <style name="BottomSheetDialogTheme" parent="Theme.Material3.Dark.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/BottomSheetStyle</item>
+    </style>
+
+    <style name="BottomSheetStyle" parent="Widget.Material3.BottomSheet">
+        <item name="shapeAppearance">@style/ShapeAppearance.AnimeApp.BottomSheet</item>
+        <item name="backgroundTint">?attr/colorBgDeep</item>
+    </style>
+
+    <!-- Anchored popup menu animation — scale + fade from top-right -->
+    <style name="PopupMenuAnim">
+        <item name="android:windowEnterAnimation">@anim/popup_menu_enter</item>
+        <item name="android:windowExitAnimation">@anim/popup_menu_exit</item>
+    </style>
+
+    <style name="ShapeAppearance.AnimeApp.BottomSheet" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerSizeTopLeft">28dp</item>
+        <item name="cornerSizeTopRight">28dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
     </style>
 
 </resources>

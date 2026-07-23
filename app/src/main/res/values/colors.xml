@@ -74,7 +74,7 @@
     <!-- Tier / section specific -->
     <color name="tier_general">@color/col_prim</color>
     <color name="tier_romance">@color/col_romance</color>
-    <color name="watchlist_accent">@color/col_sec</color>
+    <color name="watchlist_accent">#7dd4de</color>
     <color name="drag_handle">#3A3630</color>
 
     <!-- Glass -->
@@ -295,5 +295,42 @@
     <color name="th_jade_tertiary">#F5A623</color>
     <color name="th_jade_stroke">#4000D4A0</color>
     <color name="th_jade_outline">#163830</color>
+
+    <!-- 18. Teal Stone — warm stone meets ocean teal -->
+    <color name="th_teal_deep">#0E1616</color>
+    <color name="th_teal_surface">#161E1E</color>
+    <color name="th_teal_card">#1E2828</color>
+    <color name="th_teal_card_el">#252E30</color>
+    <color name="th_teal_glass">#9C1E2828</color>
+    <color name="th_teal_primary">#7dd4de</color>
+    <color name="th_teal_primary_dim">#4a9aa8</color>
+    <color name="th_teal_secondary">#8AB5A2</color>
+    <color name="th_teal_tertiary">#AA9CBB</color>
+    <color name="th_teal_stroke">#407dd4de</color>
+    <color name="th_teal_outline">#252E30</color>
+
+    <!-- 17. Sakura — cherry blossom pink (romance palette) -->
+    <color name="th_sakura_deep">#160C10</color>
+    <color name="th_sakura_surface">#1E1218</color>
+    <color name="th_sakura_card">#2A1820</color>
+    <color name="th_sakura_card_el">#351E28</color>
+    <color name="th_sakura_glass">#9C2A1820</color>
+    <color name="th_sakura_primary">#ffb7c5</color>
+    <color name="th_sakura_primary_dim">#e8829a</color>
+    <color name="th_sakura_secondary">#C8A8D8</color>
+    <color name="th_sakura_tertiary">#D4B898</color>
+    <color name="th_sakura_stroke">#40ffb7c5</color>
+    <color name="th_sakura_outline">#2D1A22</color>
+
+    <!-- Settings Dark — pure black -->
+    <color name="settings_deep">#000000</color>
+    <color name="settings_surface">#0D0D0D</color>
+    <color name="settings_card">#161616</color>
+    <color name="settings_card_el">#202020</color>
+    <color name="settings_glass">#9C161616</color>
+    <color name="settings_stroke">#20FFFFFF</color>
+    <color name="settings_primary">#727070</color>
+    <color name="settings_primary_dim">#505050</color>
+    <color name="settings_outline">#252525</color>
 
 </resources>

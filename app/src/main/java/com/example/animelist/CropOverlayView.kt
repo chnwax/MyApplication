@@ -36,11 +36,8 @@ class CropOverlayView @JvmOverloads constructor(
     var cardHeightPx: Float = 0f
         set(value) { field = value; recompute() }
 
-    // Kept for source-compat with old callers that set cropAspect
-    @Suppress("UNUSED_PARAMETER")
-    var cropAspect: Float
+    val cropAspect: Float
         get() = if (cardHeightPx > 0f && width > 0) width.toFloat() / cardHeightPx else 360f / 150f
-        set(_) {} // ignored — we derive aspect from cardHeightPx + view width
 
     // ── Geometry ──────────────────────────────────────────────────────────────
 

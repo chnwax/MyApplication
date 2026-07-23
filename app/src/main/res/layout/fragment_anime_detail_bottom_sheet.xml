@@ -2,7 +2,8 @@
 <androidx.core.widget.NestedScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -12,48 +13,73 @@
 
         <!-- Drag handle -->
         <View
+            android:id="@+id/viewDragHandle"
             android:layout_width="40dp"
             android:layout_height="4dp"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="12dp"
-            android:layout_marginBottom="16dp"
-            android:background="@color/drag_handle" />
+            android:layout_marginBottom="8dp"
+            android:background="@color/drag_handle"
+            android:alpha="0.5" />
 
-        <!-- Title + score row -->
+        <!-- Watchlist-style Header Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:paddingStart="20dp"
+            android:gravity="center_vertical"
+            android:paddingStart="22dp"
             android:paddingEnd="20dp"
-            android:gravity="center_vertical">
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp">
 
-            <TextView
-                android:id="@+id/tvDetailTitle"
+            <!-- Vertical accent bar (like in Watchlist) -->
+            <View
+                android:id="@+id/viewHeaderAccent"
+                android:layout_width="3dp"
+                android:layout_height="match_parent"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp"
+                android:minHeight="44dp"
+                android:background="@color/watchlist_accent"
+                android:layout_marginEnd="14dp" />
+
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary" />
+                android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/tvDetailScore"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:textSize="14sp"
-                android:textColor="@color/watchlist_accent"
-                android:visibility="gone" />
+                <TextView
+                    android:id="@+id/tvDetailTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/text_title"
+                    android:fontFamily="sans-serif-light"
+                    android:letterSpacing="-0.01"
+                    android:textColor="@color/text_primary" />
+
+                <TextView
+                    android:id="@+id/tvDetailScore"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/text_caption"
+                    android:textColor="@color/watchlist_accent"
+                    android:alpha="0.85"
+                    android:fontFamily="sans-serif-light"
+                    android:layout_marginTop="2dp"
+                    android:visibility="gone" />
+            </LinearLayout>
 
         </LinearLayout>
 
         <!-- Divider -->
         <View
+            android:id="@+id/dividerTitleSynopsis"
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="12dp"
+            android:layout_marginStart="22dp"
+            android:layout_marginEnd="20dp"
             android:background="@color/stroke_subtle" />
 
         <!-- Loading spinner -->
@@ -68,13 +94,15 @@
 
         <!-- Synopsis label -->
         <TextView
+            android:id="@+id/tvLabelSynopsis"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
             android:paddingBottom="6dp"
-            android:text="Opis"
-            android:textSize="11sp"
+            android:text="@string/label_opis"
+            android:textSize="@dimen/text_caption"
             android:textAllCaps="true"
             android:letterSpacing="0.08"
             android:textColor="@color/text_secondary" />
@@ -87,7 +115,7 @@
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
             android:paddingBottom="12dp"
-            android:textSize="14sp"
+            android:textSize="@dimen/text_body"
             android:textColor="@color/text_primary"
             android:lineSpacingMultiplier="1.4"
             android:visibility="gone" />
@@ -102,13 +130,14 @@
 
         <!-- Streaming label -->
         <TextView
+            android:id="@+id/tvLabelStreaming"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
             android:paddingBottom="6dp"
-            android:text="Gdzie oglądać"
-            android:textSize="11sp"
+            android:text="@string/label_gdzie_ogladac"
+            android:textSize="@dimen/text_caption"
             android:textAllCaps="true"
             android:letterSpacing="0.08"
             android:textColor="@color/text_secondary" />
@@ -129,8 +158,8 @@
             android:layout_height="wrap_content"
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
-            android:text="Brak informacji o streamingu"
-            android:textSize="14sp"
+            android:text="@string/msg_brak_streaming"
+            android:textSize="@dimen/text_body"
             android:textColor="@color/text_secondary"
             android:visibility="gone" />
 

@@ -1,249 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/colorBgDeep">
 
-    <LinearLayout
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvWatchlist"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:clipToPadding="false"
+        android:paddingBottom="120dp" />
 
-        <!-- ── Header block ──────────────────────────────────────────────── -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="?attr/colorBgSurface"
-            android:paddingBottom="14dp">
-
-            <!-- Compact title row -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:paddingStart="22dp"
-                android:paddingEnd="14dp"
-                android:paddingTop="24dp"
-                android:paddingBottom="0dp">
-
-                <!-- Cyan left bar -->
-                <View
-                    android:layout_width="3dp"
-                    android:layout_height="44dp"
-                    android:background="#7dd4de"
-                    android:layout_marginEnd="14dp" />
-
-                <!-- Title + count -->
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Watchlist"
-                        android:textSize="26sp"
-                        android:fontFamily="sans-serif-light"
-                        android:letterSpacing="-0.02"
-                        android:textColor="@color/text_primary" />
-
-                    <TextView
-                        android:id="@+id/tvWatchCount"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="0 anime"
-                        android:textSize="12sp"
-                        android:textColor="#7dd4de"
-                        android:alpha="0.85"
-                        android:fontFamily="sans-serif-light"
-                        android:layout_marginTop="1dp" />
-
-                </LinearLayout>
-
-                <!-- Add button -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAddWatch"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:text="+"
-                    android:textSize="20sp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingStart="0dp"
-                    android:paddingEnd="0dp"
-                    android:backgroundTint="#7dd4de"
-                    android:textColor="@color/bg_deep"
-                    android:layout_marginEnd="8dp"
-                    style="@style/Button.AnimeApp.Primary"
-                    app:cornerRadius="20dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSortWatch"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:text="↕"
-                    android:textSize="16sp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingStart="0dp"
-                    android:paddingEnd="0dp"
-                    android:layout_marginEnd="6dp"
-                    style="@style/Button.AnimeApp.Ghost"
-                    app:cornerRadius="18dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSearchWatch"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:text="🔍"
-                    android:textSize="15sp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingStart="0dp"
-                    android:paddingEnd="0dp"
-                    android:layout_marginEnd="6dp"
-                    style="@style/Button.AnimeApp.Ghost"
-                    app:cornerRadius="18dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnImportWatch"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:text="⋮"
-                    android:textSize="18sp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingStart="0dp"
-                    android:paddingEnd="0dp"
-                    style="@style/Button.AnimeApp.Ghost"
-                    app:cornerRadius="18dp" />
-
-            </LinearLayout>
-
-            <!-- Secondary action row (refresh, delete, sort label) -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingStart="22dp"
-                android:paddingEnd="14dp"
-                android:paddingTop="12dp"
-                android:gravity="center_vertical">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnRefreshOngoing"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:text="Statusy"
-                    android:textSize="11sp"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    style="@style/Button.AnimeApp.Success" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDeleteWatch"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:layout_marginStart="8dp"
-                    android:text="Usuń"
-                    android:textSize="11sp"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    style="@style/Button.AnimeApp.Danger" />
-
-                <TextView
-                    android:id="@+id/tvSortLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text=""
-                    android:textSize="10sp"
-                    android:textColor="#7dd4de"
-                    android:letterSpacing="0.06"
-                    android:layout_marginStart="12dp"
-                    android:visibility="gone" />
-
-                <!-- Spacer — pushes AI button to far right regardless of tvSortLabel visibility -->
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAiRecommend"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:text="✦"
-                    android:textSize="15sp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingStart="0dp"
-                    android:paddingEnd="0dp"
-                    android:backgroundTint="#12a78bfa"
-                    android:textColor="#a78bfa"
-                    app:strokeColor="#38a78bfa"
-                    app:strokeWidth="1dp"
-                    app:cornerRadius="17dp"
-                    android:stateListAnimator="@null"
-                    style="@style/Widget.Material3.Button.OutlinedButton" />
-
-            </LinearLayout>
-
-            <!-- Progress bar (statusy) -->
-            <ProgressBar
-                android:id="@+id/pbStatusy"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="3dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginStart="22dp"
-                android:layout_marginEnd="14dp"
-                android:progressTint="#7dd4de"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/tvStatusyInfo"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="22dp"
-                android:layout_marginTop="4dp"
-                android:layout_marginBottom="4dp"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp"
-                android:visibility="gone" />
-
-        </LinearLayout>
-
-        <!-- Empty state -->
-        <TextView
-            android:id="@+id/tvEmpty"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Lista pusta\nDodaj anime do obejrzenia!"
-            android:textAlignment="center"
-            android:textColor="@color/text_hint"
-            android:textSize="15sp"
-            android:lineSpacingMultiplier="1.6"
-            android:padding="56dp"
-            android:visibility="gone" />
-
-        <!-- List -->
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvWatchlist"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:paddingTop="14dp"
-            android:paddingBottom="96dp"
-            android:clipToPadding="false" />
-
-    </LinearLayout>
+    <TextView
+        android:id="@+id/tvEmpty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="@string/msg_watchlist_empty"
+        android:textAlignment="center"
+        android:textColor="@color/text_hint"
+        android:textSize="@dimen/text_body"
+        android:lineSpacingMultiplier="1.6"
+        android:padding="56dp"
+        android:visibility="gone" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
