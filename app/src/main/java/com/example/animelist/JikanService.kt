@@ -12,6 +12,12 @@ import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
+// Tenrai throttles at ~5 req/s (429 + `Retry-After: 1`). Sequential calls spaced
+// 200 ms measured 0% 429 with margin for mobile jitter — the tightest safe spacing.
+// Shared by every Tenrai-gated loop (JikanService chains, AnimeRepository bulk
+// refreshes, AnimeViewModel auto-assign). Concurrent-pair sites use a multiple.
+internal const val TENRAI_REQUEST_SPACING_MS = 200L
+
 data class AnimeSearchResult(
     val malId: Int,
     val titleEn: String,
@@ -263,7 +269,7 @@ class JikanService @Inject constructor(
                 val m = try { mediaByMalId(currentId, withSequel = true) } catch (e: Exception) { null } ?: break
                 totalEpisodes += m.episodes ?: 0
                 if (duration == null) duration = m.durationMin
-                delay(350)
+                delay(TENRAI_REQUEST_SPACING_MS)
                 currentId = m.sequelMalId?.takeIf { it !in visited }
             }
             Pair(totalEpisodes, duration)
@@ -320,6 +326,11 @@ class JikanService @Inject constructor(
 
     suspend fun fetchBackdropUrlById(malId: Int): String? =
         withContext(Dispatchers.IO) {
+            // Wide banner exists only on AniList; Tenrai has none. Try AniList
+            // banner first, fall back to poster from Tenrai/AniList.
+            try {
+                aniMediaByMalId(malId)?.bannerImage?.let { return@withContext it }
+            } catch (_: Exception) {}
             try {
                 mediaByMalId(malId)?.let { it.bannerImage ?: it.imageUrl }
             } catch (e: Exception) { null }
@@ -327,6 +338,9 @@ class JikanService @Inject constructor(
 
     suspend fun fetchBackdropUrl(title: String): String? =
         withContext(Dispatchers.IO) {
+            try {
+                aniSearchMedia(title, 1).firstOrNull()?.bannerImage?.let { return@withContext it }
+            } catch (_: Exception) {}
             try {
                 searchMedia(title, 1).firstOrNull()?.let { it.bannerImage ?: it.imageUrl }
             } catch (e: Exception) { null }
@@ -346,9 +360,14 @@ class JikanService @Inject constructor(
                 if (!visited.add(currentId)) break
                 val m = try { mediaByMalId(currentId, withSequel = true) } catch (e: Exception) { null } ?: break
                 result.addAll(m.pictures)
-                delay(350)
+                delay(TENRAI_REQUEST_SPACING_MS)
                 result.addAll(fetchAllPictures(currentId))
-                delay(350)
+                delay(TENRAI_REQUEST_SPACING_MS)
+                // AniList banner is absent from Tenrai data — pull it explicitly
+                // so the picker always offers a wide banner option.
+                val aniId = currentId
+                runCatching { aniMediaByMalId(aniId)?.let { result.addAll(it.pictures) } }
+                delay(TENRAI_REQUEST_SPACING_MS)
                 currentId = m.sequelMalId?.takeIf { it !in visited }
             }
             result.distinct()
@@ -373,7 +392,7 @@ class JikanService @Inject constructor(
                 if (!visited.add(currentId)) break
                 val m = try { mediaByMalId(currentId, withSequel = true) } catch (e: Exception) { null } ?: break
                 if (m.airing && (m.format == "TV" || m.format == "ONA")) return@withContext currentId
-                delay(350)
+                delay(TENRAI_REQUEST_SPACING_MS)
                 currentId = m.sequelMalId?.takeIf { it !in visited }
             }
             null

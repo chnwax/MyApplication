@@ -154,7 +154,8 @@ class AnimeRepository @Inject constructor(
         if (missing.isEmpty()) return
 
         missing.chunked(2).forEachIndexed { batchIndex, batch ->
-            if (batchIndex > 0) delay(700L)
+            // Batch fires 2 fetches concurrently, so gap = 2× the single-call spacing.
+            if (batchIndex > 0) delay(2 * TENRAI_REQUEST_SPACING_MS)
             coroutineScope {
                 batch.map { item ->
                     async {
@@ -221,7 +222,7 @@ class AnimeRepository @Inject constructor(
      *  - duration per episode
      *  - follows sequel chain to sum all seasons
      *
-     * Batches in pairs with 700ms delay to respect Jikan rate limit.
+     * Spaces calls by TENRAI_REQUEST_SPACING_MS to respect Tenrai's ~5 req/s limit.
      */
     suspend fun refreshWatchlistOngoingStatus(onProgress: ((Int, Int) -> Unit)? = null) {
         val items = dao.getByType(ListType.WATCHLIST.name)
@@ -234,7 +235,7 @@ class AnimeRepository @Inject constructor(
                 val (eps, dur, airing) = jikan.fetchEpisodeInfo(malId)
                 // If this season finished, walk sequels to find the currently airing one.
                 val ongoingSeasonId: Int? = if (airing) malId else run {
-                    delay(400)
+                    delay(TENRAI_REQUEST_SPACING_MS)
                     jikan.fetchChainOngoingSeasonId(malId)
                 }
                 val effectiveAiring = ongoingSeasonId != null
@@ -242,12 +243,12 @@ class AnimeRepository @Inject constructor(
                 if (eps != null || dur != null) {
                     // For ongoing anime fetch episode counts from the AIRING season, not the base entry.
                     val (ongoingEps, _, _) = if (effectiveAiring && ongoingSeasonId != malId) {
-                        delay(400)
+                        delay(TENRAI_REQUEST_SPACING_MS)
                         jikan.fetchEpisodeInfo(ongoingSeasonId!!)
                     } else Triple(eps, dur, airing)
 
                     val actualAired: Int? = if (effectiveAiring) {
-                        delay(400)
+                        delay(TENRAI_REQUEST_SPACING_MS)
                         jikan.fetchEpisodesAiredCount(ongoingSeasonId!!)
                     } else null
 
@@ -260,7 +261,7 @@ class AnimeRepository @Inject constructor(
                     )
                 } else if (effectiveAiring) {
                     // Main endpoint failed but anime is ongoing — still fetch aired count
-                    delay(400)
+                    delay(TENRAI_REQUEST_SPACING_MS)
                     val actualAired = jikan.fetchEpisodesAiredCount(ongoingSeasonId!!)
                     dao.updateEpisodeInfo(
                         id              = item.id,
@@ -283,7 +284,7 @@ class AnimeRepository @Inject constructor(
                     )
                 }
             }
-            if (idx < total - 1) delay(600L)
+            if (idx < total - 1) delay(TENRAI_REQUEST_SPACING_MS)
         }
     }
 
@@ -301,7 +302,7 @@ class AnimeRepository @Inject constructor(
             if (score != null) {
                 dao.updateMalScore(item.id, score)
             }
-            if (idx < total - 1) delay(700L)
+            if (idx < total - 1) delay(TENRAI_REQUEST_SPACING_MS)
         }
     }
 
@@ -330,7 +331,7 @@ class AnimeRepository @Inject constructor(
                     )
                 }
             } catch (_: Exception) {}
-            delay(600L)
+            delay(TENRAI_REQUEST_SPACING_MS)
         }
     }
 
@@ -355,7 +356,7 @@ class AnimeRepository @Inject constructor(
                     )
                 }
             } catch (_: Exception) {}
-            delay(600L)
+            delay(TENRAI_REQUEST_SPACING_MS)
         }
     }
 
@@ -410,7 +411,7 @@ class AnimeRepository @Inject constructor(
             dao.insert(item)
         }
         if (insertPos <= backdropLimit) {
-            delay(400)
+            delay(TENRAI_REQUEST_SPACING_MS)
             val url = jikan.fetchBackdropUrlById(result.malId)
             if (url != null) {
                 dao.updateBackdropUrl(id, url)

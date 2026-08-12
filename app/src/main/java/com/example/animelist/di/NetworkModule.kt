@@ -36,7 +36,7 @@ object NetworkModule {
         OkHttpClient.Builder()
             .cache(Cache(context.cacheDir.resolve("jikan_http_cache"), CACHE_SIZE))
             .addInterceptor(UserAgentInterceptor(UA))
-            .addInterceptor(RetryInterceptor(maxRetries = 2, backoffMs = 2500))
+            .addInterceptor(RetryInterceptor(maxRetries = 2))
             .addNetworkInterceptor(CacheControlInterceptor())
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
@@ -74,7 +74,8 @@ private class UserAgentInterceptor(private val userAgent: String) : Interceptor 
 
 class RetryInterceptor(
     private val maxRetries: Int = 2,
-    private val backoffMs: Long = 2500
+    private val defaultBackoffMs: Long = 1000,
+    private val maxBackoffMs: Long = 5000
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -82,9 +83,7 @@ class RetryInterceptor(
         var response: Response? = null
         var attempt = 0
         while (attempt <= maxRetries) {
-            if (attempt > 0) Thread.sleep(backoffMs * attempt)
             try {
-                response?.close()
                 response = chain.proceed(request)
                 lastException = null
                 if (response.code != 429 && response.code < 500) return response
@@ -92,10 +91,22 @@ class RetryInterceptor(
                 lastException = e
                 response = null
             }
+            if (attempt < maxRetries) {
+                // Tenrai throttles at ~5 req/s and answers 429 with `Retry-After: 1`;
+                // honor it instead of a fixed backoff so retries wait no longer than
+                // the server actually requires. Fall back to linear backoff for 5xx.
+                val wait = (response?.retryAfterMs() ?: defaultBackoffMs * (attempt + 1))
+                    .coerceAtMost(maxBackoffMs)
+                response?.close()
+                Thread.sleep(wait)
+            }
             attempt++
         }
         return response ?: throw (lastException ?: IOException("Retry failed without exception"))
     }
+
+    private fun Response.retryAfterMs(): Long? =
+        header("Retry-After")?.trim()?.toLongOrNull()?.let { it.coerceAtLeast(1) * 1000 }
 }
 
 private class CacheControlInterceptor : Interceptor {

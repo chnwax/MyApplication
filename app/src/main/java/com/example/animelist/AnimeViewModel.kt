@@ -444,7 +444,7 @@ class AnimeViewModel @Inject constructor(
                 }
                 val malId = jikan.fetchMalIdByTitle(item.title)
                 if (malId != null) { repo.updateMalId(item, malId, cachedBackdropLimit); assigned++ }
-                kotlinx.coroutines.delay(400)
+                kotlinx.coroutines.delay(TENRAI_REQUEST_SPACING_MS)
             }
             withContext(Dispatchers.Main) { onResult(assigned) }
         }
