@@ -18,14 +18,21 @@ import com.google.android.material.snackbar.Snackbar
 @AndroidEntryPoint
 class ImagesSettingsFragment : BaseSettingsFragment() {
 
+    private companion object {
+        val LIST_TYPES = listOf(
+            "Ogólna" to ListType.GENERAL,
+            "Romans" to ListType.ROMANCE,
+            "Manga"  to ListType.MANGA,
+        )
+    }
+
     private val viewModel: AnimeViewModel by activityViewModels()
     private var _binding: FragmentSettingsZdjeciaBinding? = null
     private val binding get() = _binding!!
 
     private var generalItems:      List<AnimeItem>     = emptyList()
     private var romanceItems:      List<AnimeItem>     = emptyList()
-    private var generalSeparators: List<TierSeparator> = emptyList()
-    private var romanceSeparators: List<TierSeparator> = emptyList()
+    private var mangaItems:        List<AnimeItem>     = emptyList()
 
     private var coverItems:   List<AnimeItem> = emptyList()
     private var coverUrls:    List<String>    = emptyList()
@@ -53,10 +60,13 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
         setupCropSection()
         setupCoverSection()
 
-        viewModel.generalList.observe(viewLifecycleOwner)      { generalItems      = it; refreshOffsetSpinner(); refreshCoverSpinner() }
-        viewModel.romanceList.observe(viewLifecycleOwner)      { romanceItems      = it; refreshOffsetSpinner(); refreshCoverSpinner() }
-        viewModel.generalSeparators.observe(viewLifecycleOwner) { generalSeparators = it; refreshOffsetSpinner(); refreshCoverSpinner() }
-        viewModel.romanceSeparators.observe(viewLifecycleOwner) { romanceSeparators = it; refreshOffsetSpinner(); refreshCoverSpinner() }
+        viewModel.generalList.observe(viewLifecycleOwner) { generalItems = it; refreshSpinners() }
+        viewModel.romanceList.observe(viewLifecycleOwner) { romanceItems = it; refreshSpinners() }
+        viewModel.mangaList.observe(viewLifecycleOwner)   { mangaItems   = it; refreshSpinners() }
+        // Separators shift the visible ranks the spinner labels show, so relabel when they move.
+        viewModel.generalSeparators.observe(viewLifecycleOwner) { refreshSpinners() }
+        viewModel.romanceSeparators.observe(viewLifecycleOwner) { refreshSpinners() }
+        viewModel.mangaSeparators.observe(viewLifecycleOwner)   { refreshSpinners() }
 
         tryApplyPreselect()  // view ready — apply a preselect requested before onViewCreated
     }
@@ -76,7 +86,7 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
         val (item, type) = pendingPreselect ?: return
         val b = _binding ?: return  // view not ready — retried from onViewCreated
 
-        val typeIndex = if (type == ListType.ROMANCE) 1 else 0
+        val typeIndex = LIST_TYPES.indexOfFirst { it.second == type }.coerceAtLeast(0)
 
         // Crop / kadr list type — switching fires the listener → refreshOffsetSpinner → retry.
         if (b.spinnerListTypeOffset.selectedItemPosition != typeIndex) {
@@ -112,9 +122,8 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
             binding.ivPreview.setCropFocus(cx, cy)
         }
 
-        val listTypeLabels = listOf("Ogólna", "Romans")
         val offsetListTypeAdapter = ArrayAdapter(requireContext(),
-            android.R.layout.simple_spinner_item, listTypeLabels)
+            android.R.layout.simple_spinner_item, LIST_TYPES.map { it.first })
             .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         binding.spinnerListTypeOffset.adapter = offsetListTypeAdapter
         binding.spinnerListTypeOffset.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -156,9 +165,8 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
         coverSpinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         binding.spinnerAnimeItemCover.adapter = coverSpinnerAdapter
 
-        val listTypeLabelsForCover = listOf("Ogólna", "Romans")
         val coverListTypeAdapter = ArrayAdapter(requireContext(),
-            android.R.layout.simple_spinner_item, listTypeLabelsForCover).also {
+            android.R.layout.simple_spinner_item, LIST_TYPES.map { it.first }).also {
             it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
         binding.spinnerListTypeCover.adapter = coverListTypeAdapter
@@ -171,15 +179,28 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
         binding.btnApplyCover.setOnClickListener   { applySelectedCover() }
     }
 
+    private fun refreshSpinners() {
+        refreshOffsetSpinner()
+        refreshCoverSpinner()
+    }
+
+    private fun itemsFor(type: ListType): List<AnimeItem> = when (type) {
+        ListType.ROMANCE -> romanceItems
+        ListType.MANGA   -> mangaItems
+        else             -> generalItems
+    }
+
+    private fun selectedType(spinner: android.widget.Spinner): ListType =
+        LIST_TYPES.getOrNull(spinner.selectedItemPosition)?.second ?: ListType.GENERAL
+
     private fun refreshOffsetSpinner() {
         if (_binding == null) return
         val prefs = requireContext().getSharedPreferences(AnimeAdapter.PREFS_NAME, android.content.Context.MODE_PRIVATE)
         val limit = prefs.getInt(AnimeAdapter.KEY_BACKDROP_LIMIT, AnimeAdapter.TOP_LIMIT_DEFAULT)
-        val isRomance   = binding.spinnerListTypeOffset.selectedItemPosition == 1
-        val currentList = if (isRomance) romanceItems else generalItems
+        val type = selectedType(binding.spinnerListTypeOffset)
         // take first N anime by position order — don't filter by raw position value
-        offsetItems = currentList.take(limit)
-        val ranks  = viewModel.computeAnimeRanks(if (isRomance) ListType.ROMANCE else ListType.GENERAL)
+        offsetItems = itemsFor(type).take(limit)
+        val ranks  = viewModel.computeAnimeRanks(type)
         val labels = offsetItems.map { "#${ranks[it.id] ?: it.position} ${it.title}" }
         val prevPos = binding.spinnerAnimeItemOffset.selectedItemPosition.coerceAtLeast(0)
         offsetSpinnerAdapter.clear()
@@ -190,9 +211,9 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
 
     private fun refreshCoverSpinner() {
         if (_binding == null) return
-        val isRomance = binding.spinnerListTypeCover.selectedItemPosition == 1
-        coverItems = if (isRomance) romanceItems else generalItems
-        val ranks  = viewModel.computeAnimeRanks(if (isRomance) ListType.ROMANCE else ListType.GENERAL)
+        val type   = selectedType(binding.spinnerListTypeCover)
+        coverItems = itemsFor(type)
+        val ranks  = viewModel.computeAnimeRanks(type)
         val labels = coverItems.map { "#${ranks[it.id] ?: it.position} ${it.title}" }
         coverSpinnerAdapter.clear()
         coverSpinnerAdapter.addAll(labels)
@@ -247,24 +268,24 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
     private fun fetchCoversForSelected() {
         if (_binding == null) return
         val item = coverItems.getOrNull(binding.spinnerAnimeItemCover.selectedItemPosition) ?: run {
-            snack("Wybierz anime"); return
+            snack("Wybierz pozycję"); return
         }
         val malId = item.malId ?: run {
-            snack("To anime nie ma ustawionego MAL ID — ustaw go w zakładce Anime"); return
+            snack("Ta pozycja nie ma ustawionego MAL ID — ustaw go w zakładce Anime"); return
         }
         binding.progressCovers.visibility   = View.VISIBLE
         binding.hsvCovers.visibility        = View.GONE
         binding.layoutApplyCover.visibility = View.GONE
         binding.llCoverThumbnails.removeAllViews()
         selectedCoverUrl = null
-        binding.tvCoverHint.text = "Pobieranie okładek z Jikan..."
+        binding.tvCoverHint.text = "Pobieranie okładek..."
 
-        viewModel.fetchCoversForAnime(malId) { urls ->
+        viewModel.fetchCoversForAnime(malId, item.listType) { urls ->
             if (_binding == null) return@fetchCoversForAnime
             binding.progressCovers.visibility = View.GONE
             coverUrls = urls
             if (urls.isEmpty()) {
-                snack("Brak okładek dla tego anime")
+                snack("Brak okładek dla tej pozycji")
                 binding.tvCoverHint.text = "Nie znaleziono okładek."
                 return@fetchCoversForAnime
             }

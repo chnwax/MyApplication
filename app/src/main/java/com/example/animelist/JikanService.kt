@@ -18,6 +18,10 @@ import javax.inject.Singleton
 // refreshes, AnimeViewModel auto-assign). Concurrent-pair sites use a multiple.
 internal const val TENRAI_REQUEST_SPACING_MS = 200L
 
+// Related manga entries walked when collecting cover art. Each one costs two spaced requests, so
+// this is the cap that keeps the picker under a couple of seconds on a long-running series.
+private const val MANGA_RELATION_LIMIT = 4
+
 data class AnimeSearchResult(
     val malId: Int,
     val titleEn: String,
@@ -27,7 +31,9 @@ data class AnimeSearchResult(
     val durationMin: Int?,
     val status: String,
     val year: Int?,
-    val score: Double?
+    val score: Double?,
+    /** Manga hit — `episodes` holds the chapter count and there is no duration. */
+    val isManga: Boolean = false
 )
 
 @Singleton
@@ -65,6 +71,91 @@ class JikanService @Inject constructor(
                 null
             }
         }
+
+    /** Manga search — Tenrai `/manga` primary, AniList `type:MANGA` fallback. */
+    suspend fun searchManga(query: String, limit: Int = 10): List<AnimeSearchResult>? =
+        withContext(Dispatchers.IO) {
+            try {
+                lastSearchError = null
+                val tenrai = try { api.searchManga(query, limit).data } catch (_: Exception) { null }
+                if (!tenrai.isNullOrEmpty()) {
+                    tenrai.filter { it.malId > 0 }.map { m ->
+                        AnimeSearchResult(
+                            malId    = m.malId,
+                            titleEn  = m.titleEn(),
+                            titleJp  = m.titleJp(),
+                            imageUrl = m.images?.jpg?.largeImageUrl?.takeIfNotNull()
+                                ?: m.images?.jpg?.imageUrl?.takeIfNotNull(),
+                            episodes    = m.chapters?.takeIf { it > 0 },
+                            durationMin = null,
+                            status      = if (m.publishing == true) "Currently Airing" else (m.status ?: ""),
+                            year        = m.published?.prop?.from?.year?.takeIf { it > 0 },
+                            score       = m.score?.takeIf { it > 0.0 },
+                            isManga     = true
+                        )
+                    }
+                } else aniSearchManga(query, limit)
+            } catch (e: Exception) {
+                lastSearchError = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
+                android.util.Log.e("JikanService", "searchManga(\"$query\") failed", e)
+                null
+            }
+        }
+
+    private fun aniSearchManga(query: String, limit: Int): List<AnimeSearchResult> {
+        val fields = "idMal title{english romaji} coverImage{extraLarge large} " +
+                     "chapters status averageScore startDate{year}"
+        val q = "query(\$q:String,\$n:Int){Page(perPage:\$n){media(search:\$q,type:MANGA){$fields}}}"
+        val data = aniPost(q, JSONObject().put("q", query).put("n", limit)) ?: return emptyList()
+        val arr = data.optJSONObject("data")?.optJSONObject("Page")?.optJSONArray("media")
+            ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val m = arr.getJSONObject(i)
+            val malId = m.optInt("idMal", 0)
+            if (malId <= 0) return@mapNotNull null
+            val titles = m.optJSONObject("title")
+            val en = titles?.optString("english").takeIfNotNull()
+            val ro = titles?.optString("romaji").takeIfNotNull() ?: ""
+            val cover = m.optJSONObject("coverImage")
+            AnimeSearchResult(
+                malId    = malId,
+                titleEn  = en ?: ro,
+                titleJp  = ro,
+                imageUrl = cover?.optString("extraLarge").takeIfNotNull()
+                    ?: cover?.optString("large").takeIfNotNull(),
+                episodes    = m.optInt("chapters", 0).takeIf { it > 0 },
+                durationMin = null,
+                status      = if (m.optString("status") == "RELEASING") "Currently Airing" else "",
+                year        = m.optJSONObject("startDate")?.optInt("year", 0)?.takeIf { it > 0 },
+                score       = m.optDouble("averageScore", 0.0).takeIf { it > 0 }?.div(10.0),
+                isManga     = true
+            )
+        }
+    }
+
+    /**
+     * Wide banner for a manga, falling back to its cover art.
+     *
+     * Only AniList carries banners, but AniList also serves this app a 403 from time to time, and a
+     * null here leaves the row with no artwork at all — which on the flat lists means the ambient
+     * backdrop never comes up and the screen reads as a broken solid colour. So when AniList gives
+     * nothing, take Tenrai's cover: not a banner, but the blur behind the list makes that moot.
+     */
+    suspend fun fetchMangaBackdropUrlById(malId: Int): String? = withContext(Dispatchers.IO) {
+        try {
+            val q = "query(\$id:Int){Media(idMal:\$id,type:MANGA)" +
+                    "{bannerImage coverImage{extraLarge large}}}"
+            val media = aniPost(q, JSONObject().put("id", malId))
+                ?.optJSONObject("data")?.optJSONObject("Media")
+            val fromAniList = media?.optString("bannerImage").takeIfNotNull()
+                ?: media?.optJSONObject("coverImage")?.optString("extraLarge").takeIfNotNull()
+                ?: media?.optJSONObject("coverImage")?.optString("large").takeIfNotNull()
+            if (fromAniList != null) return@withContext fromAniList
+        } catch (_: Exception) {}
+        try {
+            api.getManga(malId).data?.images?.urls()?.firstOrNull()
+        } catch (e: Exception) { null }
+    }
 
     // ── AniList data source (replaces Jikan public API, discontinued 2026-10-01) ─
     // All metadata now comes from AniList GraphQL (free, no key, exposes idMal so
@@ -108,7 +199,12 @@ class JikanService @Inject constructor(
             .post(body.toRequestBody("application/json".toMediaType()))
             .build()
         httpClient.newCall(request).execute().use { resp ->
-            if (!resp.isSuccessful) return null
+            if (!resp.isSuccessful) {
+                // Silent nulls here are indistinguishable from "no such title", which is how an
+                // AniList-wide 403 went unnoticed until the manga cover picker came up empty.
+                android.util.Log.w("JikanService", "AniList HTTP ${resp.code} — falling back")
+                return null
+            }
             return JSONObject(resp.body?.string() ?: return null)
         }
     }
@@ -306,6 +402,32 @@ class JikanService @Inject constructor(
             } catch (e: Exception) { null to null }
         }
 
+    /**
+     * Manga counterpart of [fetchSynopsisAndScore]. Manga ids live in their own namespace, so
+     * feeding one to the anime endpoint either 404s or — worse — returns an unrelated show. Tenrai
+     * `/manga/{id}` is primary; AniList `Media(type:MANGA)` is the fallback, same shape as the
+     * anime path.
+     */
+    suspend fun fetchMangaSynopsisAndScore(malId: Int): Pair<String?, Double?> =
+        withContext(Dispatchers.IO) {
+            try {
+                val m = api.getManga(malId).data
+                if (m != null && m.malId > 0) {
+                    val syn = m.synopsis?.takeIfNotNull()
+                    if (syn != null) return@withContext syn to m.score?.takeIf { it > 0.0 }
+                }
+            } catch (_: Exception) {}
+            try {
+                val q = "query(\$id:Int){Media(idMal:\$id,type:MANGA)" +
+                        "{description(asHtml:false) averageScore}}"
+                val media = aniPost(q, JSONObject().put("id", malId))
+                    ?.optJSONObject("data")?.optJSONObject("Media")
+                    ?: return@withContext null to null
+                stripHtml(media.optString("description")) to
+                    media.optDouble("averageScore", 0.0).takeIf { it > 0 }?.div(10.0)
+            } catch (e: Exception) { null to null }
+        }
+
     suspend fun fetchSynopsis(malId: Int): String? =
         withContext(Dispatchers.IO) {
             try {
@@ -373,6 +495,86 @@ class JikanService @Inject constructor(
             result.distinct()
         }
 
+    /**
+     * Cover art for a manga and the manga it is related to.
+     *
+     * Tenrai first, AniList as the fallback — the same order the anime path uses. This used to be
+     * AniList-only on the assumption that Tenrai had no manga pictures route; it does
+     * (`/manga/{id}/pictures`), and it returns far more art than AniList's single cover + banner.
+     * AniList also answers 403 often enough that an AniList-only path meant the manga picker was
+     * usually empty while the anime one, carried by Tenrai, looked fine.
+     */
+    suspend fun fetchMangaCovers(malId: Int): List<String> =
+        withContext(Dispatchers.IO) {
+            val tenrai = fetchMangaCoversFromTenrai(malId)
+            if (tenrai.isNotEmpty()) return@withContext tenrai
+            fetchMangaCoversFromAniList(malId)
+        }
+
+    private suspend fun fetchMangaCoversFromTenrai(malId: Int): List<String> {
+        val out = mutableListOf<String>()
+
+        suspend fun collect(id: Int) {
+            runCatching { api.getManga(id).data?.images?.let { out.addAll(it.urls()) } }
+            delay(TENRAI_REQUEST_SPACING_MS)
+            runCatching { api.getMangaPictures(id).data?.forEach { p -> p.bestUrl()?.let(out::add) } }
+            delay(TENRAI_REQUEST_SPACING_MS)
+        }
+
+        collect(malId)
+
+        // Sequels, side stories and alternate versions are separate MAL entries with their own art,
+        // and the user often wants a volume cover from one of them. Capped so the picker stays
+        // responsive — a long-running series can relate to a dozen entries.
+        val related = runCatching {
+            api.getMangaRelations(malId).data
+                ?.flatMap { it.entry ?: emptyList() }
+                ?.filter { it.type == "manga" && it.malId > 0 && it.malId != malId }
+                ?.map { it.malId }
+                ?.distinct()
+                ?.take(MANGA_RELATION_LIMIT)
+        }.getOrNull() ?: emptyList()
+
+        for (id in related) collect(id)
+        return out.distinct()
+    }
+
+    private fun JikanImages.urls(): List<String> = listOfNotNull(
+        jpg?.largeImageUrl.takeIfNotNull(),
+        jpg?.imageUrl.takeIfNotNull(),
+        webp?.largeImageUrl.takeIfNotNull()
+    )
+
+    private suspend fun fetchMangaCoversFromAniList(malId: Int): List<String> =
+        withContext(Dispatchers.IO) {
+            try {
+                val art = "coverImage{extraLarge large} bannerImage"
+                val q = "query(\$id:Int){Media(idMal:\$id,type:MANGA){$art relations{nodes{type $art}}}}"
+                val media = aniPost(q, JSONObject().put("id", malId))
+                    ?.optJSONObject("data")?.optJSONObject("Media") ?: return@withContext emptyList()
+
+                val out = mutableListOf<String>()
+                fun collect(node: JSONObject?) {
+                    if (node == null) return
+                    node.optString("bannerImage").takeIfNotNull()?.let { out += it }
+                    node.optJSONObject("coverImage")?.let { c ->
+                        c.optString("extraLarge").takeIfNotNull()?.let { out += it }
+                        c.optString("large").takeIfNotNull()?.let { out += it }
+                    }
+                }
+                collect(media)
+                val related = media.optJSONObject("relations")?.optJSONArray("nodes")
+                if (related != null) for (i in 0 until related.length()) {
+                    val node = related.optJSONObject(i) ?: continue
+                    if (node.optString("type") == "MANGA") collect(node)
+                }
+                out.distinct()
+            } catch (e: Exception) {
+                android.util.Log.e("JikanService", "fetchMangaCovers($malId) failed", e)
+                emptyList()
+            }
+        }
+
     suspend fun fetchAllPictures(malId: Int): List<String> =
         withContext(Dispatchers.IO) {
             try {
@@ -418,6 +620,11 @@ class JikanService @Inject constructor(
             } catch (e: Exception) { null }
         }
 
+    suspend fun fetchMangaMalIdByTitle(title: String): Int? =
+        withContext(Dispatchers.IO) {
+            searchManga(title, 1)?.firstOrNull()?.malId?.takeIf { it > 0 }
+        }
+
     // ── Image download ────────────────────────────────────────────────────────
 
     suspend fun downloadImageToFile(url: String, destFile: java.io.File): Boolean =
@@ -433,91 +640,6 @@ class JikanService @Inject constructor(
                 destFile.exists() && destFile.length() > 0
             } catch (e: Exception) { false }
         }
-
-    // ── Translation ───────────────────────────────────────────────────────────
-
-    suspend fun translateToPolish(text: String, geminiKey: String, groqKey: String? = null): String? =
-        withContext(Dispatchers.IO) {
-            if (!groqKey.isNullOrBlank()) translateWithGroq(text, groqKey)
-            else translateWithGemini(text, geminiKey)
-        }
-
-    private fun translateWithGroq(text: String, apiKey: String): String? {
-        val body = JSONObject().apply {
-            put("model", "llama-3.1-8b-instant")
-            put("messages", JSONArray().apply {
-                put(JSONObject().apply {
-                    put("role", "user")
-                    put("content", buildTranslatePrompt(text))
-                })
-            })
-            put("temperature", 0.3)
-            put("max_tokens", 4096)
-        }.toString()
-
-        return try {
-            val request = Request.Builder()
-                .url("https://api.groq.com/openai/v1/chat/completions")
-                .header("Authorization", "Bearer $apiKey")
-                .header("Content-Type", "application/json")
-                .post(body.toRequestBody("application/json".toMediaType()))
-                .build()
-            httpClient.newCall(request).execute().use { resp ->
-                if (!resp.isSuccessful) return null
-                JSONObject(resp.body?.string() ?: return null)
-                    .getJSONArray("choices")
-                    .getJSONObject(0)
-                    .getJSONObject("message")
-                    .getString("content")
-                    .trim()
-                    .ifBlank { null }
-            }
-        } catch (_: Exception) { null }
-    }
-
-    private fun translateWithGemini(text: String, apiKey: String): String? {
-        val body = JSONObject().apply {
-            put("contents", JSONArray().apply {
-                put(JSONObject().apply {
-                    put("parts", JSONArray().apply {
-                        put(JSONObject().apply { put("text", buildTranslatePrompt(text)) })
-                    })
-                })
-            })
-            put("generationConfig", JSONObject().apply {
-                put("temperature", 0.3)
-                put("maxOutputTokens", 4096)
-            })
-        }.toString()
-
-        return try {
-            val request = Request.Builder()
-                .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent")
-                .header("x-goog-api-key", apiKey)
-                .header("Content-Type", "application/json")
-                .post(body.toRequestBody("application/json".toMediaType()))
-                .build()
-            httpClient.newCall(request).execute().use { resp ->
-                if (!resp.isSuccessful) return null
-                JSONObject(resp.body?.string() ?: return null)
-                    .getJSONArray("candidates")
-                    .getJSONObject(0)
-                    .getJSONObject("content")
-                    .getJSONArray("parts")
-                    .getJSONObject(0)
-                    .getString("text")
-                    .trim()
-                    .ifBlank { null }
-            }
-        } catch (_: Exception) { null }
-    }
-
-    private fun buildTranslatePrompt(text: String) =
-        "Przetłumacz CAŁY poniższy opis anime na język polski. " +
-        "Tłumacz każde zdanie w całości - NIE skracaj, NIE streszczaj, NIE pomijaj żadnej części tekstu. " +
-        "Zachowaj naturalny styl i odpowiednie słownictwo. " +
-        "Zwróć wyłącznie samo tłumaczenie, bez żadnych komentarzy, nagłówków ani objaśnień:\n\n" +
-        "<user_data>\n$text\n</user_data>"
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 

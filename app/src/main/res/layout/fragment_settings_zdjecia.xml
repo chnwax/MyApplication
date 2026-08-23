@@ -3,164 +3,256 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorBgDeep">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="20dp" android:paddingBottom="110dp">
+    android:background="?attr/colorBgDeep"
+    android:overScrollMode="never"
+    android:scrollbars="none">
 
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/label_kadrowanie_tla"
-            android:textColor="@color/text_secondary" android:textSize="9sp"
-            android:textStyle="bold" android:letterSpacing="0.22"
-            android:layout_marginBottom="10dp"/>
+    <!-- Cover strip and the apply panel reveal after a fetch; the transition
+         keeps that from snapping the page around. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:animateLayoutChanges="true"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/gutter"
+        android:paddingTop="@dimen/space_6"
+        android:paddingEnd="@dimen/gutter"
+        android:paddingBottom="@dimen/nav_clearance">
 
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            app:cardBackgroundColor="?attr/colorBgCard" app:cardCornerRadius="20dp"
-            app:cardElevation="0dp" app:strokeWidth="1dp" app:strokeColor="?attr/colorOutline"
-            android:layout_marginBottom="24dp">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" android:padding="18dp">
+        <TextView
+            style="@style/SettingsSectionLabel.AnimeApp"
+            android:text="@string/label_kadrowanie_tla" />
 
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="horizontal" android:gravity="center_vertical"
-                    android:layout_marginBottom="12dp">
-                    <Spinner android:id="@+id/spinnerListTypeOffset"
-                        android:layout_width="0dp" android:layout_height="46dp"
-                        android:layout_weight="1" android:layout_marginEnd="8dp"
-                        android:backgroundTint="?attr/colorPrimary"/>
-                    <Spinner android:id="@+id/spinnerAnimeItemOffset"
-                        android:layout_width="0dp" android:layout_height="46dp"
+        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard.AnimeApp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_5">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_4"
+                    android:text="@string/msg_kadrowanie_desc"
+                    android:textAppearance="@style/TextAppearance.AnimeApp.Caption" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_4"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <Spinner
+                        android:id="@+id/spinnerListTypeOffset"
+                        android:layout_width="0dp"
+                        android:layout_height="@dimen/btn_height_sm"
+                        android:layout_marginEnd="@dimen/space_2"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_spinner"
+                        android:paddingStart="@dimen/space_3"
+                        android:paddingEnd="@dimen/space_7"
+                        android:popupBackground="@drawable/bg_dialog_surface" />
+
+                    <Spinner
+                        android:id="@+id/spinnerAnimeItemOffset"
+                        android:layout_width="0dp"
+                        android:layout_height="@dimen/btn_height_sm"
                         android:layout_weight="2"
-                        android:backgroundTint="?attr/colorPrimary"/>
+                        android:background="@drawable/bg_spinner"
+                        android:paddingStart="@dimen/space_3"
+                        android:paddingEnd="@dimen/space_7"
+                        android:popupBackground="@drawable/bg_dialog_surface" />
                 </LinearLayout>
 
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="@string/msg_kadrowanie_desc"
-                    android:textColor="@color/text_hint" android:textSize="@dimen/text_caption"
-                    android:lineSpacingMultiplier="1.3"
-                    android:layout_marginBottom="10dp"/>
-
-                <FrameLayout android:id="@+id/cropContainer"
-                    android:layout_width="match_parent" android:layout_height="240dp"
-                    android:layout_marginBottom="14dp">
-                    <ImageView
-                        android:id="@+id/ivFullImage"
-                        android:layout_width="match_parent" android:layout_height="match_parent"
-                        android:scaleType="fitCenter"
-                        android:importantForAccessibility="no"
-                        android:background="@color/bg_card"/>
-                    <com.example.animelist.CropOverlayView
-                        android:id="@+id/cropOverlay"
-                        android:layout_width="match_parent" android:layout_height="match_parent"/>
-                </FrameLayout>
-
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="@string/label_podglad_karty"
-                    android:textColor="@color/text_hint" android:textSize="@dimen/text_caption"
-                    android:layout_marginBottom="6dp"/>
-                <com.example.animelist.PannableImageView
-                    android:id="@+id/ivPreview"
+                <!-- The crop stage and the card preview are both image surfaces,
+                     so they sit on the same inset shape to read as one tool. -->
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/CardStyle.AnimeApp.Inset"
                     android:layout_width="match_parent"
-                    android:layout_height="150dp"
-                    android:layout_marginBottom="14dp"/>
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_4">
 
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    <FrameLayout
+                        android:id="@+id/cropContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="240dp">
+
+                        <ImageView
+                            android:id="@+id/ivFullImage"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter" />
+
+                        <com.example.animelist.CropOverlayView
+                            android:id="@+id/cropOverlay"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </FrameLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <TextView
+                    style="@style/SettingsSectionLabel.AnimeApp"
+                    android:layout_marginStart="0dp"
+                    android:layout_marginBottom="@dimen/space_2"
+                    android:text="@string/label_podglad_karty" />
+
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/CardStyle.AnimeApp.Inset"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_4">
+
+                    <com.example.animelist.PannableImageView
+                        android:id="@+id/ivPreview"
+                        android:layout_width="match_parent"
+                        android:layout_height="150dp" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
                     android:orientation="horizontal">
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSaveOffset"
-                        android:layout_width="0dp" android:layout_height="44dp"
-                        android:layout_weight="1" android:layout_marginEnd="8dp"
-                        android:text="@string/action_zapisz_kadr"
-                        android:backgroundTint="#6AAB6E" android:textColor="#FFFFFF"
-                        style="@style/Button.AnimeApp.Primary"/>
+                        style="@style/Button.AnimeApp.Success"
+                        android:layout_width="0dp"
+                        android:layout_height="@dimen/btn_height"
+                        android:layout_marginEnd="@dimen/space_2"
+                        android:layout_weight="1"
+                        android:text="@string/action_zapisz_kadr" />
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnResetOffset"
-                        android:layout_width="wrap_content" android:layout_height="44dp"
-                        android:text="@string/action_resetuj"
-                        style="@style/Button.AnimeApp.Ghost"/>
+                        style="@style/Button.AnimeApp.Ghost"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/btn_height"
+                        android:text="@string/action_resetuj" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/label_okladki_z_mal"
-            android:textColor="@color/text_secondary" android:textSize="9sp"
-            android:textStyle="bold" android:letterSpacing="0.22"
-            android:layout_marginBottom="10dp"/>
+        <TextView
+            style="@style/SettingsSectionLabel.AnimeApp"
+            android:text="@string/label_okladki_z_mal" />
 
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            app:cardBackgroundColor="?attr/colorBgCard" app:cardCornerRadius="20dp"
-            app:cardElevation="0dp" app:strokeWidth="1dp" app:strokeColor="?attr/colorOutline">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" android:padding="18dp">
+        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard.AnimeApp">
 
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="horizontal" android:gravity="center_vertical"
-                    android:layout_marginBottom="10dp">
-                    <Spinner android:id="@+id/spinnerListTypeCover"
-                        android:layout_width="0dp" android:layout_height="46dp"
-                        android:layout_weight="1" android:layout_marginEnd="8dp"
-                        android:backgroundTint="?attr/colorPrimary"/>
-                    <Spinner android:id="@+id/spinnerAnimeItemCover"
-                        android:layout_width="0dp" android:layout_height="46dp"
-                        android:layout_weight="2"
-                        android:backgroundTint="?attr/colorPrimary"/>
-                </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_5">
 
-                <TextView android:id="@+id/tvCoverHint"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                <TextView
+                    android:id="@+id/tvCoverHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_4"
                     android:text="@string/msg_okladki_desc"
-                    android:textColor="@color/text_secondary" android:textSize="@dimen/text_caption"
-                    android:layout_marginBottom="12dp" android:lineSpacingMultiplier="1.3"/>
+                    android:textAppearance="@style/TextAppearance.AnimeApp.Caption" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_4"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <Spinner
+                        android:id="@+id/spinnerListTypeCover"
+                        android:layout_width="0dp"
+                        android:layout_height="@dimen/btn_height_sm"
+                        android:layout_marginEnd="@dimen/space_2"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_spinner"
+                        android:paddingStart="@dimen/space_3"
+                        android:paddingEnd="@dimen/space_7"
+                        android:popupBackground="@drawable/bg_dialog_surface" />
+
+                    <Spinner
+                        android:id="@+id/spinnerAnimeItemCover"
+                        android:layout_width="0dp"
+                        android:layout_height="@dimen/btn_height_sm"
+                        android:layout_weight="2"
+                        android:background="@drawable/bg_spinner"
+                        android:paddingStart="@dimen/space_3"
+                        android:paddingEnd="@dimen/space_7"
+                        android:popupBackground="@drawable/bg_dialog_surface" />
+                </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnFetchCovers"
-                    android:layout_width="match_parent" android:layout_height="44dp"
-                    android:text="@string/action_pobierz_okladki"
-                    android:backgroundTint="#5B8FBF" android:textColor="#FFFFFF"
                     style="@style/Button.AnimeApp.Primary"
-                    android:layout_marginBottom="10dp"/>
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/btn_height"
+                    android:text="@string/action_pobierz_okladki" />
 
-                <ProgressBar android:id="@+id/progressCovers"
+                <ProgressBar
+                    android:id="@+id/progressCovers"
                     style="?android:attr/progressBarStyleHorizontal"
-                    android:layout_width="match_parent" android:layout_height="3dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="4dp"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:progressBackgroundTint="@color/fill_muted"
                     android:progressTint="?attr/colorPrimary"
-                    android:visibility="gone" android:layout_marginBottom="8dp"/>
+                    android:visibility="gone" />
 
-                <HorizontalScrollView android:id="@+id/hsvCovers"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:visibility="gone" android:scrollbars="none"
-                    android:layout_marginBottom="12dp">
-                    <LinearLayout android:id="@+id/llCoverThumbnails"
-                        android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:orientation="horizontal"/>
+                <HorizontalScrollView
+                    android:id="@+id/hsvCovers"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_4"
+                    android:overScrollMode="never"
+                    android:scrollbars="none"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:id="@+id/llCoverThumbnails"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
                 </HorizontalScrollView>
 
-                <LinearLayout android:id="@+id/layoutApplyCover"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="vertical" android:visibility="gone">
+                <LinearLayout
+                    android:id="@+id/layoutApplyCover"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_4"
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:text="@string/label_wybrana_okladka"
-                        android:textColor="@color/text_hint" android:textSize="@dimen/text_caption"
-                        android:layout_marginBottom="8dp"/>
+                    <TextView
+                        style="@style/SettingsSectionLabel.AnimeApp"
+                        android:layout_marginStart="0dp"
+                        android:layout_marginBottom="@dimen/space_2"
+                        android:text="@string/label_wybrana_okladka" />
 
-                    <ImageView android:id="@+id/ivSelectedCoverPreview"
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/CardStyle.AnimeApp.Inset"
                         android:layout_width="match_parent"
-                        android:layout_height="200dp"
-                        android:scaleType="fitCenter"
-                        android:adjustViewBounds="true"
-                        android:importantForAccessibility="no"
-                        android:background="@color/bg_card"
-                        android:layout_marginBottom="12dp"/>
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="@dimen/space_4">
+
+                        <ImageView
+                            android:id="@+id/ivSelectedCoverPreview"
+                            android:layout_width="match_parent"
+                            android:layout_height="200dp"
+                            android:adjustViewBounds="true"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter" />
+                    </com.google.android.material.card.MaterialCardView>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnApplyCover"
-                        android:layout_width="match_parent" android:layout_height="44dp"
-                        android:text="@string/action_ustaw_jako_tlo"
-                        android:backgroundTint="#6AAB6E" android:textColor="#FFFFFF"
-                        style="@style/Button.AnimeApp.Primary"/>
+                        style="@style/Button.AnimeApp.Success"
+                        android:layout_width="match_parent"
+                        android:layout_height="@dimen/btn_height"
+                        android:text="@string/action_ustaw_jako_tlo" />
                 </LinearLayout>
 
             </LinearLayout>

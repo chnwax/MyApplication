@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Long-press menu for a single list row. Same card + inset-row grammar as
+    popup_list_menu so both menus in the app read as one component.
+-->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/space_2"
+    app:cardBackgroundColor="?attr/colorBgCardElevated"
+    app:cardCornerRadius="@dimen/radius_xl"
+    app:cardElevation="12dp"
+    app:strokeColor="?attr/colorGlassStroke"
+    app:strokeWidth="@dimen/stroke_hairline">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/space_1"
+        android:paddingTop="@dimen/space_2"
+        android:paddingEnd="@dimen/space_1"
+        android:paddingBottom="@dimen/space_2">
+
+        <TextView
+            android:id="@+id/tvRowTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="@dimen/space_3"
+            android:paddingTop="@dimen/space_1"
+            android:paddingEnd="@dimen/space_3"
+            android:paddingBottom="@dimen/space_2"
+            android:textAppearance="@style/TextAppearance.AnimeApp.Eyebrow"
+            android:textColor="@color/text_hint" />
+
+        <LinearLayout
+            android:id="@+id/row_rename"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:background="@drawable/bg_surface_row"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/space_3"
+            android:paddingEnd="@dimen/space_3">
+
+            <ImageView
+                android:id="@+id/ic_rename"
+                android:layout_width="@dimen/icon_md"
+                android:layout_height="@dimen/icon_md"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_menu_rename" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_3"
+                android:text="@string/menu_zmien_nazwe"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Body" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row_delete"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:background="@drawable/bg_surface_row"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/space_3"
+            android:paddingEnd="@dimen/space_3">
+
+            <ImageView
+                android:layout_width="@dimen/icon_md"
+                android:layout_height="@dimen/icon_md"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_delete" />
+
+            <TextView
+                android:id="@+id/tvDeleteLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_3"
+                android:text="@string/menu_usun"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Body"
+                android:textColor="?attr/colorError" />
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

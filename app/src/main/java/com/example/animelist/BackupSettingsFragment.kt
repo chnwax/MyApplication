@@ -71,6 +71,7 @@ class BackupSettingsFragment : BaseSettingsFragment() {
         viewModel.generalList.observe(viewLifecycleOwner)   { updateStats() }
         viewModel.romanceList.observe(viewLifecycleOwner)   { updateStats() }
         viewModel.watchlist.observe(viewLifecycleOwner)     { updateStats() }
+        viewModel.mangaList.observe(viewLifecycleOwner)     { updateStats() }
     }
 
     private fun setupClearButtons() {
@@ -95,18 +96,29 @@ class BackupSettingsFragment : BaseSettingsFragment() {
                 snack("Lista Romans wyczyszczona")
             }
         }
+        binding.btnClearManga.setOnClickListener {
+            confirm("Manga") {
+                viewModel.clearList(ListType.MANGA)
+                snack("Lista Manga wyczyszczona")
+            }
+        }
         binding.btnClearWatchlist.setOnClickListener {
             confirm("Watchlist") {
                 viewModel.clearList(ListType.WATCHLIST)
                 snack("Watchlista wyczyszczona")
             }
         }
+        // The manga tab carries its own theme, so its accent isn't resolvable from XML.
+        val mangaAccent = ThemeManager.primaryColorForTab(requireContext(), ListType.MANGA)
+        binding.btnClearManga.backgroundTintList = android.content.res.ColorStateList.valueOf(mangaAccent)
+        binding.tvStatManga.setTextColor(mangaAccent)
     }
 
     private fun updateStats() {
         if (_binding == null) return
         binding.tvStatGeneral.text   = (viewModel.generalList.value?.size ?: 0).toString()
         binding.tvStatRomance.text   = (viewModel.romanceList.value?.size ?: 0).toString()
+        binding.tvStatManga.text     = (viewModel.mangaList.value?.size ?: 0).toString()
         binding.tvStatWatchlist.text = (viewModel.watchlist.value?.size ?: 0).toString()
     }
 

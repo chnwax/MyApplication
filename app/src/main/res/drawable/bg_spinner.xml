@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Spinner background. Setting android:background on a Spinner replaces the
+    platform drawable that draws the caret, so the caret has to be composited
+    back in here.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/bg_field" />
+    <item
+        android:width="12dp"
+        android:height="12dp"
+        android:drawable="@drawable/ic_caret_down"
+        android:end="@dimen/space_3"
+        android:gravity="end|center_vertical" />
+</layer-list>

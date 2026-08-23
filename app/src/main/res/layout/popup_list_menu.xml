@@ -1,137 +1,135 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    List overflow menu. Rows are inset from the card edge so their pressed
+    highlight is a rounded chip rather than a full-bleed band.
+-->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:layout_margin="6dp"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="10dp"
+    android:layout_margin="@dimen/space_2"
     app:cardBackgroundColor="?attr/colorBgCardElevated"
-    app:strokeWidth="1dp"
-    app:strokeColor="?attr/colorGlassStroke">
+    app:cardCornerRadius="@dimen/radius_xl"
+    app:cardElevation="12dp"
+    app:strokeColor="?attr/colorGlassStroke"
+    app:strokeWidth="@dimen/stroke_hairline">
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:paddingStart="@dimen/space_1"
+        android:paddingTop="@dimen/space_2"
+        android:paddingEnd="@dimen/space_1"
+        android:paddingBottom="@dimen/space_2">
 
         <LinearLayout
             android:id="@+id/row_add_separator"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:orientation="horizontal"
+            android:layout_height="46dp"
+            android:background="@drawable/bg_surface_row"
             android:gravity="center_vertical"
-            android:background="?attr/selectableItemBackground"
-            android:paddingStart="16dp"
-            android:paddingEnd="14dp">
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/space_3"
+            android:paddingEnd="@dimen/space_3">
 
             <ImageView
                 android:id="@+id/ic_separator"
-                android:layout_width="19dp"
-                android:layout_height="19dp"
-                android:src="@drawable/ic_menu_separator"
-                android:contentDescription="@null" />
+                android:layout_width="@dimen/icon_md"
+                android:layout_height="@dimen/icon_md"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_menu_separator" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="14dp"
-                android:text="Dodaj separator"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="13.5sp"
-                android:fontFamily="sans-serif-medium" />
+                android:layout_marginStart="@dimen/space_3"
+                android:text="@string/menu_dodaj_separator"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Body" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/row_import"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:orientation="horizontal"
+            android:layout_height="46dp"
+            android:background="@drawable/bg_surface_row"
             android:gravity="center_vertical"
-            android:background="?attr/selectableItemBackground"
-            android:paddingStart="16dp"
-            android:paddingEnd="14dp">
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/space_3"
+            android:paddingEnd="@dimen/space_3">
 
             <ImageView
                 android:id="@+id/ic_import"
-                android:layout_width="19dp"
-                android:layout_height="19dp"
-                android:src="@drawable/ic_menu_import"
-                android:contentDescription="@null" />
+                android:layout_width="@dimen/icon_md"
+                android:layout_height="@dimen/icon_md"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_menu_import" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="14dp"
-                android:text="Import"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="13.5sp"
-                android:fontFamily="sans-serif-medium" />
+                android:layout_marginStart="@dimen/space_3"
+                android:text="@string/menu_import"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Body" />
         </LinearLayout>
 
         <View
             android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginStart="16dp"
-            android:layout_marginEnd="16dp"
-            android:layout_marginTop="3dp"
-            android:layout_marginBottom="3dp"
+            android:layout_height="@dimen/stroke_hairline"
+            android:layout_marginStart="@dimen/space_3"
+            android:layout_marginTop="@dimen/space_2"
+            android:layout_marginEnd="@dimen/space_3"
+            android:layout_marginBottom="@dimen/space_2"
             android:background="?attr/colorGlassStroke" />
 
         <LinearLayout
             android:id="@+id/row_copy"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:orientation="horizontal"
+            android:layout_height="46dp"
+            android:background="@drawable/bg_surface_row"
             android:gravity="center_vertical"
-            android:background="?attr/selectableItemBackground"
-            android:paddingStart="16dp"
-            android:paddingEnd="14dp">
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/space_3"
+            android:paddingEnd="@dimen/space_3">
 
             <ImageView
                 android:id="@+id/ic_copy"
-                android:layout_width="19dp"
-                android:layout_height="19dp"
-                android:src="@drawable/ic_menu_copy"
-                android:contentDescription="@null" />
+                android:layout_width="@dimen/icon_md"
+                android:layout_height="@dimen/icon_md"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_menu_copy" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="14dp"
-                android:text="Kopiuj listę"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="13.5sp"
-                android:fontFamily="sans-serif-medium" />
+                android:layout_marginStart="@dimen/space_3"
+                android:text="@string/menu_kopiuj_liste"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Body" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/row_copy_all"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:orientation="horizontal"
+            android:layout_height="46dp"
+            android:background="@drawable/bg_surface_row"
             android:gravity="center_vertical"
-            android:background="?attr/selectableItemBackground"
-            android:paddingStart="16dp"
-            android:paddingEnd="14dp">
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/space_3"
+            android:paddingEnd="@dimen/space_3">
 
             <ImageView
                 android:id="@+id/ic_copy_all"
-                android:layout_width="19dp"
-                android:layout_height="19dp"
-                android:src="@drawable/ic_menu_copy_all"
-                android:contentDescription="@null" />
+                android:layout_width="@dimen/icon_md"
+                android:layout_height="@dimen/icon_md"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_menu_copy_all" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="14dp"
-                android:text="Kopiuj wszystkie listy"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="13.5sp"
-                android:fontFamily="sans-serif-medium" />
+                android:layout_marginStart="@dimen/space_3"
+                android:text="@string/menu_kopiuj_wszystkie"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Body" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

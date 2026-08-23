@@ -1,5 +1,6 @@
 package com.example.animelist
 
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -31,7 +32,8 @@ class WatchlistAdapter(
 
     private var cachedGlassCardColor: Int? = null
     private var cachedStrokeColor: Int? = null
-    private var cachedOngoingBadge: GradientDrawable? = null
+    private var ongoingFill: Int? = null
+    private var ongoingStroke: Int? = null
 
     fun attachTouchHelper(helper: ItemTouchHelper) { touchHelper = helper }
     fun setDragEnabled(enabled: Boolean) { dragEnabled = enabled }
@@ -48,13 +50,23 @@ class WatchlistAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val v = LayoutInflater.from(parent.context).inflate(R.layout.item_anime, parent, false)
-        return VH(v)
+        val holder = VH(v)
+        // The tier lists set a 4dp gap because their numeral is bare text. Here the same view wears
+        // a filled pill, whose own edge lands closer to the title than the digits ever did, so the
+        // title needs more room to read as a separate column. Set once, not per bind — a layoutParams
+        // write forces a requestLayout.
+        (holder.number.layoutParams as? android.widget.LinearLayout.LayoutParams)?.let { lp ->
+            lp.marginEnd = v.resources.getDimensionPixelSize(R.dimen.space_3)
+            holder.number.layoutParams = lp
+        }
+        return holder
     }
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = getItem(position)
 
         holder.itemView.scaleX = 1f; holder.itemView.scaleY = 1f; holder.itemView.alpha = 1f
+        holder.itemView.translationX = 0f; holder.itemView.translationY = 0f
 
         // Glassmorphism: frosted glass card. Apply on every bind — DragDropCallback.clearView
         // overwrites the card colors after a drag, so a tag-based guard would let the
@@ -64,13 +76,18 @@ class WatchlistAdapter(
             cachedGlassCardColor = ThemeManager.glassCardColor(ctx)
             cachedStrokeColor = androidx.core.content.ContextCompat.getColor(ctx, R.color.glass_stroke)
         }
-        holder.card.cardElevation = 0f
+        holder.card.setCardElevationDp(CardDepth.GLASS_DP)
         holder.card.setCardBackgroundColor(cachedGlassCardColor!!)
         holder.card.strokeColor = cachedStrokeColor!!
 
+        // item_anime.xml is shared with AnimeAdapter, whose numeral sits flush against the row's
+        // leading edge. The watchlist paints a pill behind that same view, and inside a pill a
+        // number hugging one edge reads as a mistake, so the gravity is pinned back to centre.
+        // The title needs no override — both lists want it flush left.
         holder.number.text = (position + 1).toString()
+        holder.number.gravity = Gravity.CENTER
         holder.number.setBackgroundResource(R.drawable.bg_badge_watchlist)
-        holder.number.setTextColor(ContextCompat.getColor(holder.itemView.context, R.color.black))
+        holder.number.setTextColor(ContextCompat.getColor(holder.itemView.context, R.color.text_primary))
 
         holder.title.text = item.title
 
@@ -113,16 +130,21 @@ class WatchlistAdapter(
         }
     }
 
+    /**
+     * A fresh instance every bind. A Drawable stores the bounds of whichever View last laid it out,
+     * so a single shared instance draws at another row's size in every row but one — which is what
+     * painted an accent-coloured rectangle across the middle of the cards.
+     */
     private fun getOngoingBadge(ctx: android.content.Context): GradientDrawable {
-        return cachedOngoingBadge ?: run {
+        if (ongoingFill == null) {
             val accent = ThemeManager.primaryColorForTab(ctx, ListType.WATCHLIST)
-            val fill   = Color.argb(50,  Color.red(accent), Color.green(accent), Color.blue(accent))
-            val stroke = Color.argb(100, Color.red(accent), Color.green(accent), Color.blue(accent))
-            GradientDrawable().apply {
-                cornerRadius = ctx.resources.displayMetrics.density * 40
-                setColor(fill)
-                setStroke((ctx.resources.displayMetrics.density + 0.5f).toInt(), stroke)
-            }.also { cachedOngoingBadge = it }
+            ongoingFill   = Color.argb(50,  Color.red(accent), Color.green(accent), Color.blue(accent))
+            ongoingStroke = Color.argb(100, Color.red(accent), Color.green(accent), Color.blue(accent))
+        }
+        return GradientDrawable().apply {
+            cornerRadius = ctx.resources.displayMetrics.density * 40
+            setColor(ongoingFill!!)
+            setStroke((ctx.resources.displayMetrics.density + 0.5f).toInt(), ongoingStroke!!)
         }
     }
 

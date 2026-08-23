@@ -156,16 +156,20 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
     fun buildPrompt(
         generalItems: List<AnimeItem>,
         romanceItems: List<AnimeItem>,
+        mangaItems: List<AnimeItem>,
         watchlistItems: List<AnimeItem>,
         sourceMode: SourceMode,
+        targetMedium: TargetMedium,
         includeWatchlist: Boolean,
         topN: Int,
         customTemplate: String?
     ): String {
-        val tierBlock      = buildTierBlock(generalItems, romanceItems, sourceMode)
+        val tierBlock      = buildTierBlock(generalItems, romanceItems, mangaItems, sourceMode)
         val watchlistBlock = if (includeWatchlist) buildWatchlistBlock(watchlistItems) else ""
+        val knownBlock     = buildKnownBlock(generalItems, romanceItems, mangaItems, sourceMode, targetMedium)
 
         if (!customTemplate.isNullOrBlank()) {
+            val titleLabel = if (targetMedium == TargetMedium.MANGA) "Tytuł mangi" else "Tytuł anime"
             return buildString {
                 append(customTemplate
                     .replace("{TIER_LISTS}", tierBlock)
@@ -173,15 +177,23 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
                     .replace("{COUNT}", topN.toString()))
                 appendLine()
                 appendLine()
+                if (knownBlock.isNotEmpty()) { append(knownBlock); appendLine() }
                 appendLine("Odpowiedz WYŁĄCZNIE w formacie JSON — bez żadnego tekstu przed ani po, bez markdown:")
-                append("""[{"rank":1,"title":"Tytuł anime","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu"},{"rank":2,"title":"...","reason":"..."}]""")
+                append("""[{"rank":1,"title":"$titleLabel","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu"},{"rank":2,"title":"...","reason":"..."}]""")
             }
         }
 
-        return buildDefaultPrompt(topN, tierBlock, watchlistBlock, includeWatchlist)
+        return buildDefaultPrompt(
+            topN, tierBlock, watchlistBlock, knownBlock, includeWatchlist, sourceMode, targetMedium
+        )
     }
 
-    private fun buildTierBlock(general: List<AnimeItem>, romance: List<AnimeItem>, sourceMode: SourceMode) = buildString {
+    private fun buildTierBlock(
+        general: List<AnimeItem>,
+        romance: List<AnimeItem>,
+        manga: List<AnimeItem>,
+        sourceMode: SourceMode
+    ) = buildString {
         val canonicalOrder = listOf("SSS", "SS", "S", "A", "B", "C", "D", "E", "F")
 
         fun appendList(label: String, items: List<AnimeItem>) {
@@ -203,6 +215,10 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
             appendList("TIER LISTA OGÓLNA (od najlepszego)", general)
         if (sourceMode == SourceMode.BOTH || sourceMode == SourceMode.ROMANCE)
             appendList("TIER LISTA ROMANS (od najlepszego)", romance)
+        // Manga is its own mode rather than part of BOTH: mixing it into an anime
+        // recommendation muddies the taste signal the model reads off the tiers.
+        if (sourceMode == SourceMode.MANGA)
+            appendList("TIER LISTA MANGA (od najlepszej)", manga)
     }
 
     private fun buildWatchlistBlock(items: List<AnimeItem>) = buildString {
@@ -211,26 +227,96 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
         appendLine()
     }
 
-    private fun buildDefaultPrompt(topN: Int, tierBlock: String, watchlistBlock: String, includeWatchlist: Boolean) = buildString {
-        appendLine("Jesteś ekspertem od anime.")
+    /**
+     * Titles the user already has in the target medium but which the tier block above does not
+     * carry, so the model can be told to skip them.
+     *
+     * Only cross-medium requests produce anything here. Asking for manga off an anime tier list
+     * sends no manga at all, so without this the model happily recommends titles sitting in the
+     * user's own manga list — the tiers it was shown contain no evidence they are already known.
+     */
+    private fun buildKnownBlock(
+        general: List<AnimeItem>,
+        romance: List<AnimeItem>,
+        manga: List<AnimeItem>,
+        sourceMode: SourceMode,
+        targetMedium: TargetMedium
+    ): String {
+        val sourceIsManga = sourceMode == SourceMode.MANGA
+        val (items, label) = when {
+            targetMedium == TargetMedium.MANGA && !sourceIsManga ->
+                manga to "MANGI JUŻ ZNANE (nie proponuj ich)"
+            targetMedium == TargetMedium.ANIME && sourceIsManga ->
+                (general + romance) to "ANIME JUŻ ZNANE (nie proponuj ich)"
+            else -> return ""
+        }
+        if (items.isEmpty()) return ""
+        return buildString {
+            appendLine("=== $label ===")
+            items.forEach { appendLine("- ${it.title}") }
+            appendLine()
+        }
+    }
+
+    /**
+     * Opening line of the prompt. Cross-medium requests claim both fields, because a model told it
+     * is only a manga expert tends to discount the anime tiers it is being asked to read.
+     */
+    private fun expertLine(sourceMode: SourceMode, targetMedium: TargetMedium): String {
+        val sourceIsManga = sourceMode == SourceMode.MANGA
+        val targetIsManga = targetMedium == TargetMedium.MANGA
+        return when {
+            sourceIsManga != targetIsManga -> "Jesteś ekspertem od anime i mangi."
+            targetIsManga                  -> "Jesteś ekspertem od mangi."
+            else                           -> "Jesteś ekspertem od anime."
+        }
+    }
+
+    private fun buildDefaultPrompt(
+        topN: Int,
+        tierBlock: String,
+        watchlistBlock: String,
+        knownBlock: String,
+        includeWatchlist: Boolean,
+        sourceMode: SourceMode,
+        targetMedium: TargetMedium
+    ) = buildString {
+        // The whole prompt has to ask for the target medium, otherwise the model reads an anime
+        // tier list and answers with anime titles no matter what the toggle says.
+        val isManga    = targetMedium == TargetMedium.MANGA
+        val titleLabel = if (isManga) "Tytuł mangi" else "Tytuł anime"
+        val plural     = if (isManga) "nowych mang" else "nowych anime"
+        val crossMedium = (sourceMode == SourceMode.MANGA) != isManga
+
+        appendLine(expertLine(sourceMode, targetMedium))
         appendLine()
         append(tierBlock)
+        append(knownBlock)
+        if (crossMedium) {
+            val from = if (isManga) "anime" else "mangi"
+            val to   = if (isManga) "mangę" else "anime"
+            appendLine("UWAGA: powyższe listy to $from, a odpowiedź ma dotyczyć $to. Przełóż gust na drugie medium — te same gatunki, klimat emocjonalny i styl narracji, tylko w innej formie. Adaptacje i pierwowzory tytułów z list powyżej się nie liczą: użytkownik już je zna.")
+            appendLine()
+        }
         if (includeWatchlist) {
             append(watchlistBlock)
             appendLine("Na podstawie gustu użytkownika wynikającego z tier list, wybierz TOP $topN anime z watchlisty, które najprawdopodobniej najbardziej mu się spodobają.")
             appendLine("Weź pod uwagę: gatunki, klimat emocjonalny, styl narracji, mroczność vs lekkość, tempo akcji.")
             appendLine("Jeśli watchlista ma mniej niż $topN tytułów, oceń wszystkie dostępne.")
         } else {
-            appendLine("Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP $topN nowych anime (nieobecnych w żadnej z powyższych list), które najprawdopodobniej najbardziej mu się spodobają.")
+            appendLine("Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP $topN $plural (nieobecnych w żadnej z powyższych list), które najprawdopodobniej najbardziej mu się spodobają.")
             appendLine("Weź pod uwagę: gatunki, klimat emocjonalny, styl narracji, mroczność vs lekkość, tempo akcji.")
         }
         appendLine()
         appendLine("Odpowiedz WYŁĄCZNIE w formacie JSON — bez żadnego tekstu przed ani po, bez markdown:")
-        appendLine("""[{"rank":1,"title":"Tytuł anime","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu"},{"rank":2,"title":"...","reason":"..."}]""")
+        appendLine("""[{"rank":1,"title":"$titleLabel","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu"},{"rank":2,"title":"...","reason":"..."}]""")
         appendLine()
         append(
-            if (includeWatchlist) "WAŻNE: tytuły muszą być DOKŁADNIE takie same jak na watchliście. Cała odpowiedź po polsku."
-            else "WAŻNE: proponuj anime których NIE MA na żadnej liście powyżej. Cała odpowiedź po polsku."
+            when {
+                includeWatchlist -> "WAŻNE: tytuły muszą być DOKŁADNIE takie same jak na watchliście. Cała odpowiedź po polsku."
+                isManga          -> "WAŻNE: proponuj wyłącznie mangi (nie anime), których NIE MA na żadnej liście powyżej. Cała odpowiedź po polsku."
+                else             -> "WAŻNE: proponuj wyłącznie anime (nie mangi), których NIE MA na żadnej liście powyżej. Cała odpowiedź po polsku."
+            }
         )
     }
 
@@ -238,14 +324,17 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
         question: String,
         generalItems: List<AnimeItem>,
         romanceItems: List<AnimeItem>,
+        mangaItems: List<AnimeItem>,
         watchlistItems: List<AnimeItem>,
         sourceMode: SourceMode,
+        targetMedium: TargetMedium,
         includeWatchlist: Boolean
     ): String {
-        val tierBlock      = buildTierBlock(generalItems, romanceItems, sourceMode)
+        val tierBlock      = buildTierBlock(generalItems, romanceItems, mangaItems, sourceMode)
         val watchlistBlock = if (includeWatchlist) buildWatchlistBlock(watchlistItems) else ""
         return buildString {
-            appendLine("Jesteś ekspertem od anime. Masz dostęp do tier list użytkownika.")
+            append(expertLine(sourceMode, targetMedium).removeSuffix("."))
+            appendLine(" Masz dostęp do tier list użytkownika.")
             appendLine()
             append(tierBlock)
             if (includeWatchlist) append(watchlistBlock)

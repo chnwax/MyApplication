@@ -2,10 +2,11 @@ package com.example.animelist
 
 import android.graphics.Color
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.PopupMenu
+import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -214,6 +215,10 @@ class AnimeAdapter(
         init {
             view.findViewById<View>(R.id.btnSearch).visibility = View.GONE
             view.findViewById<View>(R.id.btnScroll).visibility = View.GONE
+            view.findViewById<ImageView>(R.id.ivSepDrag).let { handle ->
+                handle.visibility = View.VISIBLE
+                handle.bindAsDragHandle(this)
+            }
             view.setOnLongClickListener {
                 val sep = boundSep ?: return@setOnLongClickListener false
                 showSeparatorMenu(view, sep); true
@@ -234,6 +239,8 @@ class AnimeAdapter(
         var lastImageSource: Any? = null
         private var lastClickTime = 0L
         init {
+            ivDragHandle.visibility = View.VISIBLE
+            ivDragHandle.bindAsDragHandle(this)
             position.setOnLongClickListener { boundItem?.let { showItemMenu(position, it) }; true }
             card.setOnLongClickListener { boundItem?.let { showItemMenu(position, it) }; true }
             val cropLambda = View.OnClickListener {
@@ -256,58 +263,92 @@ class AnimeAdapter(
         val card:         MaterialCardView = view as MaterialCardView
         var boundItem: AnimeItem? = null
         init {
+            ivDragHandle.visibility = View.VISIBLE
+            ivDragHandle.bindAsDragHandle(this)
             position.setOnLongClickListener { boundItem?.let { showItemMenu(position, it) }; true }
+            card.setOnLongClickListener { boundItem?.let { showItemMenu(position, it) }; true }
+        }
+    }
+
+    /**
+     * Starts the drag on ACTION_DOWN. Long-press can't be used — the row's own
+     * OnLongClickListener owns that gesture and opens the item menu.
+     */
+    @Suppress("ClickableViewAccessibility")
+    private fun View.bindAsDragHandle(holder: RecyclerView.ViewHolder) {
+        setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) touchHelper?.startDrag(holder)
+            false
         }
     }
 
     private fun showItemMenu(anchor: View, item: AnimeItem) {
-        val popup = PopupMenu(anchor.context, anchor)
-        popup.menu.add(0, 1, 0, "✏️  Zmień nazwę")
-        popup.menu.add(0, 3, 1, "🗑️  Usuń")
-        popup.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                1 -> { onItemRenamed(item, item.title); true }
-                3 -> {
-                    if (onShowDeleteDialog != null) {
-                        onShowDeleteDialog.invoke(item) { onItemDeleted(item) }
-                    } else {
-                        MaterialAlertDialogBuilder(anchor.context)
-                            .setTitle("Potwierdzenie")
-                            .setMessage("Na pewno usunąć \"${item.title}\"?")
-                            .setPositiveButton("Usuń") { _, _ -> onItemDeleted(item) }
-                            .setNegativeButton("Anuluj", null)
-                            .show()
-                    }
-                    true
+        showRowMenu(anchor, item.title, R.string.menu_usun, showRename = true,
+            onRename = { onItemRenamed(item, item.title) },
+            onDelete = {
+                if (onShowDeleteDialog != null) {
+                    onShowDeleteDialog.invoke(item) { onItemDeleted(item) }
+                } else {
+                    MaterialAlertDialogBuilder(anchor.context)
+                        .setTitle("Potwierdzenie")
+                        .setMessage("Na pewno usunąć \"${item.title}\"?")
+                        .setPositiveButton("Usuń") { _, _ -> onItemDeleted(item) }
+                        .setNegativeButton("Anuluj", null)
+                        .show()
                 }
-                else -> false
-            }
-        }
-        popup.show()
+            })
     }
 
     private fun showSeparatorMenu(anchor: View, sep: TierSeparator) {
-        val popup = PopupMenu(anchor.context, anchor)
-        popup.menu.add(0, 1, 0, "🗑️  Usuń separator")
-        popup.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                1 -> {
-                    if (onSeparatorDeleteDialog != null) {
-                        onSeparatorDeleteDialog.invoke(sep) { onSeparatorDeleted(sep) }
-                    } else {
-                        MaterialAlertDialogBuilder(anchor.context)
-                            .setTitle("Usuń separator")
-                            .setMessage("Usunąć separator \"${sep.label}\"?")
-                            .setPositiveButton("Usuń") { _, _ -> onSeparatorDeleted(sep) }
-                            .setNegativeButton("Anuluj", null)
-                            .show()
-                    }
-                    true
+        showRowMenu(anchor, sep.label, R.string.menu_usun_separator, showRename = false,
+            onRename = {},
+            onDelete = {
+                if (onSeparatorDeleteDialog != null) {
+                    onSeparatorDeleteDialog.invoke(sep) { onSeparatorDeleted(sep) }
+                } else {
+                    MaterialAlertDialogBuilder(anchor.context)
+                        .setTitle("Usuń separator")
+                        .setMessage("Usunąć separator \"${sep.label}\"?")
+                        .setPositiveButton("Usuń") { _, _ -> onSeparatorDeleted(sep) }
+                        .setNegativeButton("Anuluj", null)
+                        .show()
                 }
-                else -> false
-            }
+            })
+    }
+
+    /** Same card grammar as the list overflow menu, so both menus read as one component. */
+    private fun showRowMenu(
+        anchor: View,
+        title: String,
+        deleteLabelRes: Int,
+        showRename: Boolean,
+        onRename: () -> Unit,
+        onDelete: () -> Unit,
+    ) {
+        val ctx  = anchor.context
+        val view = LayoutInflater.from(ctx).inflate(R.layout.popup_row_menu, null)
+        view.findViewById<TextView>(R.id.tvRowTitle).text = title
+        view.findViewById<TextView>(R.id.tvDeleteLabel).setText(deleteLabelRes)
+        androidx.core.widget.ImageViewCompat.setImageTintList(
+            view.findViewById(R.id.ic_rename),
+            android.content.res.ColorStateList.valueOf(tabPrimaryColor(ctx))
+        )
+
+        val density = ctx.resources.displayMetrics.density
+        val popup = PopupWindow(view, (236 * density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        popup.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        popup.elevation = 20f
+        popup.animationStyle = R.style.PopupMenuAnim
+
+        val renameRow = view.findViewById<View>(R.id.row_rename)
+        if (showRename) {
+            renameRow.setOnClickListener { popup.dismiss(); onRename() }
+        } else {
+            renameRow.visibility = View.GONE
         }
-        popup.show()
+        view.findViewById<View>(R.id.row_delete).setOnClickListener { popup.dismiss(); onDelete() }
+
+        popup.showAsDropDown(anchor, 0, (6 * density).toInt(), android.view.Gravity.START)
     }
 
     private fun showTierPicker(anchor: View, item: AnimeItem) {
@@ -389,11 +430,20 @@ class AnimeAdapter(
         ).apply { cornerRadius = 3f * ctx.resources.displayMetrics.density }
     }
 
+    /**
+     * The trailing dot is what turns a floating figure into an ordinal — "2." is a
+     * position in a chart, "2" is just a number that happens to sit near a title.
+     * Only the tier lists use it; the watchlist keeps a bare number inside its pill,
+     * where a dot would collide with the pill's right edge.
+     */
+    private fun rankLabel(rank: Int): String = "$rank."
+
+    /**
+     * Only the colour. The background belongs to the layout: plain rows show a
+     * bare tabular number, the hero card shows a pill because its number sits
+     * on artwork.
+     */
     private fun applyRankBadge(view: TextView, rank: Int, ctx: android.content.Context) {
-        if (view.tag != "soft") {
-            view.setBackgroundResource(R.drawable.bg_rank_badge_soft)
-            view.tag = "soft"
-        }
         val color = if (isRomance) {
             val p = tabPrimaryColor(ctx)
             when {
@@ -450,14 +500,14 @@ class AnimeAdapter(
         val item = row.anime
         holder.boundItem = item
         holder.card.scaleX = 1f; holder.card.scaleY = 1f; holder.card.alpha = 1f
-        holder.card.cardElevation = 0f
+        holder.card.setCardElevationDp(CardDepth.HERO_DP)
         if (cachedGlassCardColor == null) {
             cachedGlassCardColor   = ThemeManager.glassCardColor(holder.card.context)
             cachedGlassStrokeColor = ThemeManager.glassStrokeColor(holder.card.context)
         }
         holder.card.setCardBackgroundColor(cachedGlassCardColor!!)
         holder.card.strokeColor = cachedGlassStrokeColor!!
-        holder.position.text = row.rank.toString()
+        holder.position.text = rankLabel(row.rank)
         holder.title.text    = item.title
         applyRankBadge(holder.position, row.rank, holder.itemView.context)
         holder.tvTierBadge.visibility = View.GONE
@@ -502,14 +552,14 @@ class AnimeAdapter(
         val item = row.anime
         holder.boundItem = item
         holder.card.scaleX = 1f; holder.card.scaleY = 1f; holder.card.alpha = 1f
-        holder.card.cardElevation = 0f
+        holder.card.setCardElevationDp(CardDepth.GLASS_DP)
         if (cachedGlassCardColor == null) {
             cachedGlassCardColor   = ThemeManager.glassCardColor(holder.card.context)
             cachedGlassStrokeColor = ThemeManager.glassStrokeColor(holder.card.context)
         }
         holder.card.setCardBackgroundColor(cachedGlassCardColor!!)
         holder.card.strokeColor = cachedGlassStrokeColor!!
-        holder.position.text = row.rank.toString()
+        holder.position.text = rankLabel(row.rank)
         holder.title.text    = item.title
         applyRankBadge(holder.position, row.rank, holder.itemView.context)
         holder.tvTierBadge.visibility = View.GONE

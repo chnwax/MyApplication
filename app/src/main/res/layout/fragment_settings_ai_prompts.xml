@@ -3,68 +3,67 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorBgDeep">
+    android:background="?attr/colorBgDeep"
+    android:overScrollMode="never"
+    android:scrollbars="none">
 
+    <!-- Prompt rows are added and removed in place, so the list animates
+         rather than jumping. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:animateLayoutChanges="true"
         android:orientation="vertical"
-        android:padding="20dp"
-        android:paddingBottom="110dp">
+        android:paddingStart="@dimen/gutter"
+        android:paddingTop="@dimen/space_6"
+        android:paddingEnd="@dimen/gutter"
+        android:paddingBottom="@dimen/nav_clearance">
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="WŁASNE PROMPTY AI"
-            android:textColor="?attr/colorPrimary"
-            android:textSize="9sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.22"
-            android:layout_marginBottom="10dp" />
+            style="@style/SettingsSectionLabel.AnimeApp"
+            android:text="@string/label_wlasne_prompty" />
 
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:cardBackgroundColor="?attr/colorBgCard"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="1dp"
-            app:strokeColor="?attr/colorOutline"
-            android:layout_marginBottom="20dp">
+        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard.AnimeApp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="20dp">
+                android:padding="@dimen/space_5">
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Własne prompty zastępują domyślne instrukcje wysyłane do AI. W treści możesz używać zmiennych:"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp"
+                    android:layout_marginBottom="@dimen/space_4"
+                    android:text="@string/msg_prompty_desc"
+                    android:textAppearance="@style/TextAppearance.AnimeApp.Caption" />
+
+                <!-- Placeholders are code, so they get a code surface -->
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/CardStyle.AnimeApp.Inset"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_3">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:lineSpacingMultiplier="1.5"
+                        android:padding="@dimen/space_3"
+                        android:text="@string/msg_prompty_vars"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="@dimen/text_caption" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
                     android:lineSpacingMultiplier="1.4"
-                    android:layout_marginBottom="12dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="{TIER_LISTS} — wkleja dane tier list\n{WATCHLIST} — wkleja watchlistę\n{COUNT} — liczba rekomendacji"
-                    android:textColor="?attr/colorPrimary"
-                    android:textSize="12sp"
-                    android:fontFamily="monospace"
-                    android:lineSpacingMultiplier="1.5"
-                    android:layout_marginBottom="12dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Odpowiedź AI MUSI być w formacie JSON:\n[{rank:1,title:...,reason:...}]"
+                    android:text="@string/msg_prompty_format"
                     android:textColor="@color/text_hint"
-                    android:textSize="11sp"
-                    android:fontFamily="monospace"
-                    android:lineSpacingMultiplier="1.4" />
+                    android:textSize="@dimen/text_label" />
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -74,15 +73,18 @@
             android:id="@+id/llPromptsList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_marginBottom="14dp" />
+            android:layout_marginBottom="@dimen/space_3"
+            android:orientation="vertical" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAddPrompt"
+            style="@style/Button.AnimeApp.Ghost"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:text="+ Dodaj nowy prompt"
-            style="@style/Button.AnimeApp.Ghost" />
+            android:layout_height="@dimen/btn_height"
+            android:text="@string/action_dodaj_prompt"
+            app:icon="@drawable/ic_add_24"
+            app:iconGravity="textStart"
+            app:iconSize="@dimen/icon_sm" />
 
     </LinearLayout>
 </ScrollView>

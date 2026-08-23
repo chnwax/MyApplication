@@ -32,8 +32,11 @@ class AnimeRepository @Inject constructor(
     fun observeGeneral():  Flow<List<AnimeItem>> = dao.observeByType(ListType.GENERAL.name)
     fun observeRomance():  Flow<List<AnimeItem>> = dao.observeByType(ListType.ROMANCE.name)
     fun observeWatchlist():Flow<List<AnimeItem>> = dao.observeByType(ListType.WATCHLIST.name)
+    fun observeManga():    Flow<List<AnimeItem>> = dao.observeByType(ListType.MANGA.name)
+    fun observeReadlist(): Flow<List<AnimeItem>> = dao.observeByType(ListType.READLIST.name)
     fun observeGeneralSeparators():  Flow<List<TierSeparator>> = sepDao.observeByType(ListType.GENERAL.name)
     fun observeRomanceSeparators():  Flow<List<TierSeparator>> = sepDao.observeByType(ListType.ROMANCE.name)
+    fun observeMangaSeparators():    Flow<List<TierSeparator>> = sepDao.observeByType(ListType.MANGA.name)
 
     suspend fun addSeparator(type: ListType, label: String): Long {
         val animeMax = dao.getMaxPosition(type.name)
@@ -109,13 +112,21 @@ class AnimeRepository @Inject constructor(
      * Adds an anime from a search result — populates malId, titles, episode info,
      * and kicks off a backdrop download.
      */
-    suspend fun addToWatchlistFromSearch(result: AnimeSearchResult): Long {
-        val nextPos = dao.getMaxPosition(ListType.WATCHLIST.name) + 1
+    suspend fun addToWatchlistFromSearch(result: AnimeSearchResult): Long =
+        addToFlatListFromSearch(ListType.WATCHLIST, result)
+
+    /**
+     * Appends to one of the flat, un-tiered lists (watchlist / readlist). Unlike
+     * [addAnimeFromSearch] the backdrop is always fetched, because these lists show artwork on
+     * every row rather than only on the top N.
+     */
+    suspend fun addToFlatListFromSearch(type: ListType, result: AnimeSearchResult): Long {
+        val nextPos = dao.getMaxPosition(type.name) + 1
         val item = AnimeItem(
             id = 0,
             title = result.titleEn.ifBlank { result.titleJp },
             position = nextPos,
-            listType = ListType.WATCHLIST,
+            listType = type,
             malId = result.malId,
             titleEn = result.titleEn.ifBlank { null },
             titleJp = result.titleJp.ifBlank { null },
@@ -124,8 +135,14 @@ class AnimeRepository @Inject constructor(
             malScore = result.score
         )
         val id = dao.insert(item)
-        // Fetch backdrop image in background — no blocking wait
-        val url = jikan.fetchBackdropUrlById(result.malId)
+        // The search that produced `result` landed a moment ago; firing the backdrop lookup
+        // immediately trips Tenrai's rate limit and the row ends up with no artwork at all.
+        delay(TENRAI_REQUEST_SPACING_MS)
+        // Falls back to the cover the search already handed us, so a throttled or missing banner
+        // still leaves the row — and the ambient backdrop behind the list — with an image.
+        val url = (if (type.isMangaMedium) jikan.fetchMangaBackdropUrlById(result.malId)
+                   else jikan.fetchBackdropUrlById(result.malId))
+            ?: result.imageUrl
         if (url != null) {
             dao.updateBackdropUrl(id, url)
             val destFile = backdropsDir.resolve("${id}.jpg")
@@ -164,10 +181,11 @@ class AnimeRepository @Inject constructor(
                                 val url: String? = if (item.backdropUrl != null) {
                                     item.backdropUrl
                                 } else {
-                                    val fetched = if (item.malId != null) {
-                                        jikan.fetchBackdropUrlById(item.malId)
-                                    } else {
-                                        jikan.fetchBackdropUrl(item.title)
+                                    val fetched = when {
+                                        item.malId == null -> jikan.fetchBackdropUrl(item.title)
+                                        type.isMangaMedium ->
+                                            jikan.fetchMangaBackdropUrlById(item.malId)
+                                        else -> jikan.fetchBackdropUrlById(item.malId)
                                     }
                                     dao.updateBackdropUrl(item.id, fetched)
                                     fetched
@@ -387,7 +405,9 @@ class AnimeRepository @Inject constructor(
             result.status.contains("Not yet", ignoreCase = true)   -> false
             else -> null
         }
-        val episodesAired: Int? = if (isOngoing == true) {
+        // Manga MAL ids live in a different namespace than anime ids — the anime
+        // episode endpoint would return another title's data for the same number.
+        val episodesAired: Int? = if (isOngoing == true && !result.isManga) {
             jikan.fetchEpisodesAiredCount(result.malId)
         } else null
 
@@ -412,7 +432,8 @@ class AnimeRepository @Inject constructor(
         }
         if (insertPos <= backdropLimit) {
             delay(TENRAI_REQUEST_SPACING_MS)
-            val url = jikan.fetchBackdropUrlById(result.malId)
+            val url = if (result.isManga) jikan.fetchMangaBackdropUrlById(result.malId)
+                      else jikan.fetchBackdropUrlById(result.malId)
             if (url != null) {
                 dao.updateBackdropUrl(id, url)
                 val destFile = backdropsDir.resolve("${id}.jpg")

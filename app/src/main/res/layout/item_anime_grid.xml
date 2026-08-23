@@ -3,14 +3,15 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="160dp"
-    android:layout_margin="4dp"
-    app:cardCornerRadius="14dp"
-    app:cardElevation="0dp"
+    android:layout_height="176dp"
+    android:layout_margin="@dimen/space_1"
+    android:clipToOutline="true"
     app:cardBackgroundColor="?attr/colorBgCard"
-    app:strokeWidth="1dp"
+    app:cardCornerRadius="@dimen/radius_lg"
+    app:cardElevation="0dp"
+    app:rippleColor="@color/ripple_glass"
     app:strokeColor="?attr/colorGlassStroke"
-    android:clipToOutline="true">
+    app:strokeWidth="@dimen/stroke_hairline">
 
     <com.example.animelist.PannableImageView
         android:id="@+id/ivGridCover"
@@ -18,48 +19,48 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
 
-    <!-- Bottom gradient for title readability -->
     <View
         android:layout_width="match_parent"
-        android:layout_height="84dp"
+        android:layout_height="92dp"
         android:layout_gravity="bottom"
         android:background="@drawable/bg_backdrop_gradient" />
 
-    <!-- Position pill -->
+    <!--
+        Same call as the hero card: no filled badge. This numeral sits on the unshaded top of the
+        tile rather than on the bottom gradient, so the shadow is heavier than the hero's to carry
+        it over a bright cover.
+    -->
     <TextView
         android:id="@+id/tvGridPosition"
         android:layout_width="wrap_content"
-        android:layout_height="24dp"
-        android:minWidth="30dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="top|start"
-        android:layout_margin="8dp"
+        android:layout_margin="@dimen/space_3"
         android:gravity="center"
-        android:textSize="@dimen/text_label"
-        android:textStyle="bold"
+        android:shadowColor="#E6000000"
+        android:shadowDx="0"
+        android:shadowDy="1"
+        android:shadowRadius="10"
+        android:textAppearance="@style/TextAppearance.AnimeApp.Numeric"
         android:textColor="@color/text_primary"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp"
-        android:background="@drawable/bg_position_badge" />
+        android:textSize="@dimen/text_caption" />
 
-    <!-- Title at bottom -->
     <TextView
         android:id="@+id/tvGridTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="8dp"
-        android:paddingTop="4dp"
-        android:textSize="@dimen/text_caption"
-        android:textColor="@color/text_primary"
-        android:fontFamily="sans-serif-medium"
-        android:letterSpacing="-0.005"
-        android:maxLines="2"
         android:ellipsize="end"
+        android:maxLines="2"
+        android:paddingStart="@dimen/space_3"
+        android:paddingTop="@dimen/space_1"
+        android:paddingEnd="@dimen/space_3"
+        android:paddingBottom="@dimen/space_3"
         android:shadowColor="#AA000000"
         android:shadowDx="0"
         android:shadowDy="1"
-        android:shadowRadius="6" />
+        android:shadowRadius="8"
+        android:textAppearance="@style/TextAppearance.AnimeApp.Label"
+        android:textColor="@color/text_primary" />
 
 </com.google.android.material.card.MaterialCardView>

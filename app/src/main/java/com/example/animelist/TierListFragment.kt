@@ -4,10 +4,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.animelist.databinding.FragmentTierListBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
@@ -21,13 +19,13 @@ class TierListFragment : BaseListFragment() {
     override val listType        = ListType.GENERAL
     override val isRomance       = false
     override val mainHeaderId    = 1000L
-    override val sectionHeaderId = 1001L
     override val scrollColor: Int
         get() = ThemeManager.primaryColor(requireContext())
 
-    override fun rv()        = binding.rvMain
-    override fun emptyView() = binding.tvEmpty
-    override fun rootView()  = binding.root
+    override fun rv()          = binding.rvMain
+    override fun emptyView()   = binding.tvEmpty
+    override fun rootView()    = binding.root
+    override fun ambientView() = binding.ivAmbient
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentTierListBinding.inflate(inflater, container, false)
@@ -41,7 +39,13 @@ class TierListFragment : BaseListFragment() {
 
     override fun bindMainHeader(v: View) {
         v.findViewById<TextView>(R.id.tvTitle).setText(R.string.title_tier_list)
+        v.findViewById<View>(R.id.btnFlip).apply {
+            visibility = View.VISIBLE
+            setOnClickListener { (parentFragment as? TierFlipFragment)?.flip() }
+        }
         v.findViewById<View>(R.id.btnAdd).setOnClickListener { showAddDialog("Szukaj anime") }
+        v.findViewById<View>(R.id.btnSearch).setOnClickListener { showSearchDialog() }
+        v.findViewById<View>(R.id.btnScroll).setOnClickListener { scrollToListEnd() }
         v.findViewById<View>(R.id.btnImport).setOnClickListener {
             (activity as? MainActivity)?.run { if (!isSettingsVisible) switchToSettings {} }
         }
@@ -59,22 +63,6 @@ class TierListFragment : BaseListFragment() {
         countText = v.findViewById(R.id.tvCount)
         val n = vm.generalList.value?.size ?: 0
         countText?.text = "$n anime"
-    }
-
-    override fun bindSectionHeader(v: View) {
-        v.findViewById<TextView>(R.id.tvSectionTitle).apply {
-            text = "OGÓLNA"
-            setTextColor(ThemeManager.primaryColor(context))
-        }
-        v.findViewById<View>(R.id.viewAccent).setBackgroundResource(R.drawable.bg_section_accent_gold)
-        v.findViewById<View>(R.id.btnSearch).setOnClickListener { showSearchDialog() }
-        v.findViewById<ImageView>(R.id.btnScroll).apply {
-            setImageResource(R.drawable.ic_nav_down)
-            setOnClickListener {
-                val count = vm.generalList.value?.size ?: 0
-                (rv().layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(count + 1, 0)
-            }
-        }
     }
 
     override fun showSeparatorDialog() {

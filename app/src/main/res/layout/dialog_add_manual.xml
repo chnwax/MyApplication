@@ -1,102 +1,100 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="28dp">
+    style="@style/DialogRoot.AnimeApp">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/label_anime_section"
-        android:textSize="@dimen/text_label"
-        android:textColor="?attr/colorSecondary"
-        android:textStyle="bold"
-        android:letterSpacing="0.22"
-        android:layout_marginBottom="4dp" />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/title_dodaj_recznie"
-        android:textSize="@dimen/text_title"
-        android:fontFamily="sans-serif-light"
-        android:letterSpacing="-0.01"
-        android:textColor="@color/text_primary"
-        android:layout_marginBottom="20dp" />
-
-    <com.google.android.material.textfield.TextInputLayout
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Tytuł anime"
-        app:boxCornerRadiusTopStart="14dp"
-        app:boxCornerRadiusTopEnd="14dp"
-        app:boxCornerRadiusBottomStart="14dp"
-        app:boxCornerRadiusBottomEnd="14dp"
-        style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.card.MaterialCardView style="@style/DialogBadge.AnimeApp">
+
+            <ImageView
+                android:layout_width="@dimen/icon_lg"
+                android:layout_height="@dimen/icon_lg"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_add_24"
+                app:tint="?attr/colorPrimary" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/label_anime_section"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Eyebrow" />
+
+            <TextView
+                style="@style/DialogTitle.AnimeApp"
+                android:text="@string/title_dodaj_recznie" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <com.google.android.material.textfield.TextInputLayout
+        style="@style/Input.AnimeApp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_5"
+        android:hint="@string/hint_tytul_anime">
+
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/etManualTitle"
+            style="@style/Input.AnimeApp.EditText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:inputType="textCapWords"
-            android:textColor="@color/text_primary" />
+            android:inputType="textCapWords" />
     </com.google.android.material.textfield.TextInputLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:layout_marginTop="14dp">
+        android:layout_marginTop="@dimen/space_3"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
 
         <com.google.android.material.textfield.TextInputLayout
+            style="@style/Input.AnimeApp"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/space_2"
             android:layout_weight="1"
-            android:hint="Liczba odc."
-            app:boxCornerRadiusTopStart="14dp"
-            app:boxCornerRadiusTopEnd="14dp"
-            app:boxCornerRadiusBottomStart="14dp"
-            app:boxCornerRadiusBottomEnd="14dp"
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+            android:hint="@string/hint_liczba_odc">
+
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etManualEpisodes"
+                style="@style/Input.AnimeApp.EditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="number"
-                android:textColor="@color/text_primary" />
+                android:inputType="number" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <View android:layout_width="12dp" android:layout_height="0dp" />
-
         <com.google.android.material.textfield.TextInputLayout
+            style="@style/Input.AnimeApp"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:hint="Czas (min/ep)"
-            app:boxCornerRadiusTopStart="14dp"
-            app:boxCornerRadiusTopEnd="14dp"
-            app:boxCornerRadiusBottomStart="14dp"
-            app:boxCornerRadiusBottomEnd="14dp"
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+            android:hint="@string/hint_czas_min_ep">
+
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etManualDuration"
+                style="@style/Input.AnimeApp.EditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="number"
-                android:textColor="@color/text_primary" />
+                android:inputType="number" />
         </com.google.android.material.textfield.TextInputLayout>
-
     </LinearLayout>
 
     <CheckBox
         android:id="@+id/cbIsOngoing"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:text="@string/label_w_trakcie_emisji"
-        android:textColor="@color/text_secondary"
-        android:buttonTint="?attr/colorSecondary" />
+        style="@style/Choice.AnimeApp"
+        android:layout_marginTop="@dimen/space_2"
+        android:text="@string/label_w_trakcie_emisji" />
 
 </LinearLayout>

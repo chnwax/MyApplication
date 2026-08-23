@@ -58,6 +58,45 @@ data class JikanAnime(
 }
 
 @JsonClass(generateAdapter = true)
+data class JikanManga(
+    @Json(name = "mal_id") val malId: Int = 0,
+    @Json(name = "titles") val titles: List<JikanTitle>? = null,
+    @Json(name = "title") val title: String? = null,
+    @Json(name = "images") val images: JikanImages? = null,
+    @Json(name = "chapters") val chapters: Int? = null,
+    @Json(name = "volumes") val volumes: Int? = null,
+    @Json(name = "status") val status: String? = null,
+    @Json(name = "publishing") val publishing: Boolean? = null,
+    @Json(name = "published") val published: JikanPublished? = null,
+    @Json(name = "score") val score: Double? = null,
+    @Json(name = "synopsis") val synopsis: String? = null,
+    @Json(name = "type") val type: String? = null
+) {
+    fun titleEn(): String {
+        val fromTitles = titles?.firstOrNull { it.type == "English" }?.title
+            ?: titles?.firstOrNull { it.type == "Default" }?.title
+        return fromTitles ?: title ?: ""
+    }
+
+    fun titleJp(): String = titles?.firstOrNull { it.type == "Japanese" }?.title ?: ""
+}
+
+@JsonClass(generateAdapter = true)
+data class JikanPublished(
+    @Json(name = "prop") val prop: JikanPublishedProp? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class JikanPublishedProp(
+    @Json(name = "from") val from: JikanDateProp? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class JikanDateProp(
+    @Json(name = "year") val year: Int? = null
+)
+
+@JsonClass(generateAdapter = true)
 data class JikanTitle(
     @Json(name = "type") val type: String = "",
     @Json(name = "title") val title: String = ""

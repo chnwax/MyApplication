@@ -15,12 +15,21 @@ import com.google.android.material.snackbar.Snackbar
 @AndroidEntryPoint
 class AnimeSettingsFragment : BaseSettingsFragment() {
 
+    private companion object {
+        val LIST_TYPES = listOf(
+            "Ogólna" to ListType.GENERAL,
+            "Romans" to ListType.ROMANCE,
+            "Manga"  to ListType.MANGA,
+        )
+    }
+
     private val viewModel: AnimeViewModel by activityViewModels()
     private var _binding: FragmentSettingsAnimeBinding? = null
     private val binding get() = _binding!!
 
     private var generalItems: List<AnimeItem> = emptyList()
     private var romanceItems: List<AnimeItem> = emptyList()
+    private var mangaItems: List<AnimeItem> = emptyList()
     private var malItems: List<AnimeItem> = emptyList()
     private lateinit var malSpinnerAdapter: ArrayAdapter<String>
 
@@ -39,12 +48,12 @@ class AnimeSettingsFragment : BaseSettingsFragment() {
 
         viewModel.generalList.observe(viewLifecycleOwner) { generalItems = it; refreshMalSpinner() }
         viewModel.romanceList.observe(viewLifecycleOwner) { romanceItems = it; refreshMalSpinner() }
+        viewModel.mangaList.observe(viewLifecycleOwner)   { mangaItems   = it; refreshMalSpinner() }
     }
 
     private fun setupMalSection() {
-        val listTypeLabels = listOf("Ogólna", "Romans")
         val listTypeAdapter = ArrayAdapter(requireContext(),
-            android.R.layout.simple_spinner_item, listTypeLabels)
+            android.R.layout.simple_spinner_item, LIST_TYPES.map { it.first })
             .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         binding.spinnerListTypeMal.adapter = listTypeAdapter
         binding.spinnerListTypeMal.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -84,7 +93,7 @@ class AnimeSettingsFragment : BaseSettingsFragment() {
                 onResult = { assigned ->
                     binding.btnAutoAssignMalIds.isEnabled = true
                     binding.tvAutoAssignProgress.visibility = View.GONE
-                    snack("Przypisano MAL ID dla $assigned anime ✓")
+                    snack("Przypisano MAL ID dla $assigned pozycji ✓")
                     refreshMalSpinner()
                 }
             )
@@ -116,17 +125,23 @@ class AnimeSettingsFragment : BaseSettingsFragment() {
             binding.seekBarBackdropLimit.progress = newLimit.coerceAtMost(50)
             binding.tvBackdropLimitValue.text = newLimit.toString()
             prefs.edit().putInt(AnimeAdapter.KEY_BACKDROP_LIMIT, newLimit).apply()
-            viewModel.fetchBackdropsUpTo(newLimit, ListType.GENERAL)
-            viewModel.fetchBackdropsUpTo(newLimit, ListType.ROMANCE)
-            snack("Limit tła ustawiony na $newLimit anime ✓")
+            LIST_TYPES.forEach { (_, type) -> viewModel.fetchBackdropsUpTo(newLimit, type) }
+            snack("Limit tła ustawiony na $newLimit pozycji ✓")
         }
     }
 
     private fun refreshMalSpinner() {
         if (_binding == null) return
-        malItems = if (binding.spinnerListTypeMal.selectedItemPosition == 1) romanceItems else generalItems
+        val type = LIST_TYPES.getOrNull(binding.spinnerListTypeMal.selectedItemPosition)?.second
+            ?: ListType.GENERAL
+        malItems = when (type) {
+            ListType.ROMANCE -> romanceItems
+            ListType.MANGA   -> mangaItems
+            else             -> generalItems
+        }
+        val ranks = viewModel.computeAnimeRanks(type)
         val labels = malItems.map {
-            "#${it.position} ${it.title}${if (it.malId != null) " [ID:${it.malId}]" else ""}"
+            "#${ranks[it.id] ?: it.position} ${it.title}${if (it.malId != null) " [ID:${it.malId}]" else ""}"
         }
         val prevPos = binding.spinnerAnimeItemMal.selectedItemPosition.coerceAtLeast(0)
         malSpinnerAdapter.clear()

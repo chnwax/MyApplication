@@ -1,11 +1,10 @@
-﻿package com.example.animelist
+package com.example.animelist
 import dagger.hilt.android.AndroidEntryPoint
 
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -17,6 +16,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.LiveData
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -24,16 +24,45 @@ import com.example.animelist.databinding.FragmentWatchlistBinding
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
+/**
+ * The flat, un-tiered "to consume" list. Everything list-specific is an overridable property so
+ * [ReadlistFragment] can be the same screen pointed at manga — the two sides of the watchlist tab's
+ * flip behave identically apart from the medium they hold.
+ */
 @AndroidEntryPoint
-class WatchlistFragment : Fragment() {
+open class WatchlistFragment : Fragment() {
 
     companion object {
         private const val KEY_SORT_MODE = "sort_mode"
     }
 
+    // ── Per-list configuration ────────────────────────────────────────────────
+
+    protected open val listType: ListType get() = ListType.WATCHLIST
+    protected open val items: LiveData<List<AnimeItem>> get() = vm.watchlist
+    /**
+     * Noun used in the count pill and in toasts. Takes the count because Polish inflects it —
+     * "anime" happens to be invariant, but "manga / mangi / mang" is not.
+     */
+    protected open fun unitLabel(count: Int): String = "anime"
+    protected open val headerStableId: Long get() = 9000L
+    protected open val titleRes: Int get() = R.string.watchlist_title
+    protected open val eyebrowRes: Int get() = R.string.label_do_obejrzenia
+    protected open val emptyMessageRes: Int get() = R.string.msg_watchlist_empty
+    /** Only anime have an airing status worth polling, so the readlist hides that button. */
+    protected open val supportsStatusRefresh: Boolean get() = true
+    protected open val clipboardLabel: String get() = "Watchlist"
+    protected open val emptyListMessage: String get() = "Watchlista jest pusta"
+    /** One line per entry in the paste-import dialog — inflected, hence a string not a res id. */
+    protected open val importHint: String get() = "Jedno anime na linię:"
+    protected open val addContentDescRes: Int get() = R.string.cd_dodaj_anime
+    protected open val searchEyebrowRes: Int get() = R.string.label_dodaj_anime
+    protected open val searchTitleRes: Int get() = R.string.title_szukaj_anime
+    protected open val searchHintRes: Int get() = R.string.hint_tytul_anime_search
+
     private var _binding: FragmentWatchlistBinding? = null
     private val binding get() = _binding!!
-    private val vm: AnimeViewModel by activityViewModels()
+    protected val vm: AnimeViewModel by activityViewModels()
     private var adapter: WatchlistAdapter? = null
     private var itemTouchHelper: ItemTouchHelper? = null
     private var activeDialog: androidx.appcompat.app.AlertDialog? = null
@@ -42,7 +71,6 @@ class WatchlistFragment : Fragment() {
     // Header views (accessed via HeaderAdapter callback)
     private var headerCountText: TextView? = null
     private var headerSortBtn: MaterialButton? = null
-    private var headerSortLabel: TextView? = null
     private var headerProgressBar: ProgressBar? = null
     private var headerStatusInfo: TextView? = null
     private var headerStatusyBtn: MaterialButton? = null
@@ -55,7 +83,7 @@ class WatchlistFragment : Fragment() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
-        val tabTheme = ThemeManager.getTabTheme(requireContext(), ListType.WATCHLIST)
+        val tabTheme = ThemeManager.getTabTheme(requireContext(), listType)
         val themed = if (tabTheme.styleRes != 0)
             inflater.cloneInContext(android.view.ContextThemeWrapper(requireContext(), tabTheme.styleRes))
         else inflater
@@ -75,8 +103,10 @@ class WatchlistFragment : Fragment() {
             sortMode = SortMode.entries.getOrElse(ordinal) { SortMode.MANUAL }
         }
 
+        binding.tvEmptyMessage.setText(emptyMessageRes)
+
         val watchlistAdapter = WatchlistAdapter(
-            onOrderChanged = { vm.reorderList(ListType.WATCHLIST, it) },
+            onOrderChanged = { vm.reorderList(listType, it) },
             onItemDeleted  = { item -> showDeleteConfirmation(item) },
             onSwipeDelete  = { item, _ -> showDeleteConfirmation(item) },
             onItemClick    = { item ->
@@ -93,41 +123,41 @@ class WatchlistFragment : Fragment() {
         adapter = watchlistAdapter
 
         // Header jako pierwszy element listy – identycznie jak w TierListFragment
-        val headerAdapter = HeaderAdapter(R.layout.item_watchlist_header, 9000L) { v ->
+        val headerAdapter = HeaderAdapter(R.layout.item_watchlist_header, headerStableId) { v ->
             headerCountText  = v.findViewById(R.id.tvCount)
             headerSortBtn    = v.findViewById(R.id.btnSort)
-            headerSortLabel  = v.findViewById(R.id.tvSortLabel)
             headerProgressBar = v.findViewById(R.id.pbStatusy)
             headerStatusInfo = v.findViewById(R.id.tvStatusyInfo)
             headerStatusyBtn = v.findViewById(R.id.btnStatusy)
 
-            val n = vm.watchlist.value?.size ?: 0
-            headerCountText?.text = "$n anime"
+            v.findViewById<TextView>(R.id.tvTitle).setText(titleRes)
+            v.findViewById<TextView>(R.id.tvEyebrow).setText(eyebrowRes)
+            v.findViewById<MaterialButton>(R.id.btnAdd).contentDescription = getString(addContentDescRes)
+            headerStatusyBtn?.visibility = if (supportsStatusRefresh) View.VISIBLE else View.GONE
 
-            // Apply watchlist theme colors
-            val wColor = ThemeManager.primaryColorForTab(requireContext(), ListType.WATCHLIST)
+            updateCountText()
+
+            // Apply this list's theme colors
+            val wColor = ThemeManager.primaryColorForTab(requireContext(), listType)
             val wColorList = ColorStateList.valueOf(wColor)
-            val wStroke = ColorStateList.valueOf(
-                Color.argb(60, Color.red(wColor), Color.green(wColor), Color.blue(wColor)))
-            val wBgAlpha = Color.argb(26, Color.red(wColor), Color.green(wColor), Color.blue(wColor))
             v.findViewById<View>(R.id.viewAccentBar).setBackgroundColor(wColor)
+            v.findViewById<TextView>(R.id.tvEyebrow).setTextColor(wColor)
             headerCountText?.setTextColor(wColor)
-            headerSortLabel?.setTextColor(wColor)
             v.findViewById<MaterialButton>(R.id.btnAdd).backgroundTintList = wColorList
-            v.findViewById<MaterialButton>(R.id.btnSort).apply { setTextColor(wColor); strokeColor = wStroke }
-            v.findViewById<MaterialButton>(R.id.btnSearch).apply { iconTint = wColorList; strokeColor = wStroke }
-            v.findViewById<MaterialButton>(R.id.btnMenu).apply { iconTint = wColorList; strokeColor = wStroke }
-            v.findViewById<MaterialButton>(R.id.btnAi).apply {
-                backgroundTintList = ColorStateList.valueOf(wBgAlpha)
-                setTextColor(wColor)
-                strokeColor = wStroke
-            }
-            v.findViewById<MaterialButton>(R.id.btnStatusy).apply {
-                backgroundTintList = ColorStateList.valueOf(wBgAlpha)
-                strokeColor = wStroke
-                setTextColor(wColor)
-            }
+            v.findViewById<MaterialButton>(R.id.btnSort).iconTint = wColorList
+            v.findViewById<MaterialButton>(R.id.btnSearch).iconTint = wColorList
+            v.findViewById<MaterialButton>(R.id.btnMenu).iconTint = wColorList
+            v.findViewById<MaterialButton>(R.id.btnAi).iconTint = wColorList
+            v.findViewById<MaterialButton>(R.id.btnStatusy).iconTint = wColorList
+            v.findViewById<MaterialButton>(R.id.btnFlip).iconTint = wColorList
             headerProgressBar?.progressTintList = wColorList
+
+            // Only shown when this fragment is a side of the watchlist flip.
+            val flipHost = parentFragment as? WatchFlipFragment
+            v.findViewById<MaterialButton>(R.id.btnFlip).apply {
+                visibility = if (flipHost != null) View.VISIBLE else View.GONE
+                setOnClickListener { flipHost?.flip() }
+            }
 
             v.findViewById<View>(R.id.btnAdd).setOnClickListener { showSearchDialog() }
             v.findViewById<View>(R.id.btnSearch).setOnClickListener { showFindDialog() }
@@ -138,7 +168,7 @@ class WatchlistFragment : Fragment() {
             v.findViewById<View>(R.id.btnMenu).setOnClickListener { anchor ->
                 ListOptionsPopup.show(
                     anchor = anchor,
-                    accent = ThemeManager.primaryColorForTab(requireContext(), ListType.WATCHLIST),
+                    accent = ThemeManager.primaryColorForTab(requireContext(), listType),
                     showSeparator = false,
                     onAddSeparator = {},
                     onImport = { showImportDialog() },
@@ -169,21 +199,50 @@ class WatchlistFragment : Fragment() {
         )
 
         binding.rvWatchlist.layoutManager = LinearLayoutManager(requireContext())
+        // Rows are focusable (they ripple and open the detail sheet), and a RecyclerView that hands
+        // initial focus to a row scrolls that row fully into view. Parity with BaseListFragment,
+        // which blocks it for the same reason on the tier lists.
+        binding.rvWatchlist.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         binding.rvWatchlist.adapter = concatAdapter
         binding.rvWatchlist.setHasFixedSize(false)
         binding.rvWatchlist.itemAnimator = null
 
-        val helper = ItemTouchHelper(DragDropCallback(enableSwipeDelete = true))
+        // Rows open the detail sheet on tap, so a long press must not also arm a drag —
+        // the drag runs and the click still fires on release. The handle is the only way in.
+        val helper = ItemTouchHelper(DragDropCallback(enableSwipeDelete = true, longPressDrag = false))
         helper.attachToRecyclerView(binding.rvWatchlist)
         watchlistAdapter.attachTouchHelper(helper)
         itemTouchHelper = helper
 
-        vm.watchlist.observe(viewLifecycleOwner) { list ->
+        AmbientBackdrop.install(binding.ivAmbient)
+        // The window is edge-to-edge, so the list has to make its own room for the status bar.
+        SystemBars.padTop(binding.rvWatchlist)
+        binding.rvWatchlist.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(rv: androidx.recyclerview.widget.RecyclerView, newState: Int) {
+                // Swapping the ambient image mid-fling reads as flicker, so wait for the list to settle.
+                if (newState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE) syncAmbient()
+            }
+        })
+
+        items.observe(viewLifecycleOwner) { list ->
             rawList = list
             applySort()
             binding.tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-            headerCountText?.text = "${list.size} anime"
+            updateCountText()
+            binding.rvWatchlist.post { syncAmbient() }
         }
+    }
+
+    /** Feeds the ambient backdrop the topmost row currently on screen. */
+    private fun syncAmbient() {
+        val b = _binding ?: return
+        val list = adapter?.currentList ?: return
+        val lm = b.rvWatchlist.layoutManager as? LinearLayoutManager ?: return
+        val first = lm.findFirstVisibleItemPosition().coerceAtLeast(0)
+        // The header adapter occupies the first slot of the ConcatAdapter.
+        val item = list.getOrNull(first - 1)
+            ?: list.firstOrNull { it.backdropUrl != null || it.localImagePath != null }
+        AmbientBackdrop.show(b.ivAmbient, item)
     }
 
     private fun applySort() {
@@ -208,36 +267,38 @@ class WatchlistFragment : Fragment() {
         adapter?.setDragEnabled(inManual)
     }
 
+    /**
+     * The active sort rides inside the count pill instead of a standalone chip. Manual order is the
+     * default, so it says nothing — a pill reading "RĘCZNIE" was noise on every normal visit.
+     */
+    private fun updateCountText() {
+        val n = items.value?.size ?: 0
+        val suffix = when (sortMode) {
+            SortMode.MANUAL     -> ""
+            SortMode.SCORE_DESC -> " · Ocena ↓"
+            SortMode.SCORE_ASC  -> " · Ocena ↑"
+            SortMode.ALPHA      -> " · A–Z"
+        }
+        headerCountText?.text = "$n ${unitLabel(n)}$suffix"
+    }
+
     private fun updateSortUI() {
-        when (sortMode) {
-            SortMode.MANUAL -> {
-                headerSortBtn?.text = "↕"
-                headerSortLabel?.visibility = View.GONE
-            }
-            SortMode.SCORE_DESC -> {
-                headerSortBtn?.text = "★↓"
-                headerSortLabel?.text = "Ocena MAL: malejąco"
-                headerSortLabel?.visibility = View.VISIBLE
-            }
-            SortMode.SCORE_ASC -> {
-                headerSortBtn?.text = "★↑"
-                headerSortLabel?.text = "Ocena MAL: rosnąco"
-                headerSortLabel?.visibility = View.VISIBLE
-            }
-            SortMode.ALPHA -> {
-                headerSortBtn?.text = "Az"
-                headerSortLabel?.text = "Alfabetycznie"
-                headerSortLabel?.visibility = View.VISIBLE
-            }
+        updateCountText()
+        headerSortBtn?.isSelected = sortMode != SortMode.MANUAL
+        headerSortBtn?.contentDescription = when (sortMode) {
+            SortMode.MANUAL     -> "Sortowanie: ręczne"
+            SortMode.SCORE_DESC -> "Sortowanie: ocena malejąco"
+            SortMode.SCORE_ASC  -> "Sortowanie: ocena rosnąco"
+            SortMode.ALPHA      -> "Sortowanie: alfabetycznie"
         }
     }
 
     // ── Status refresh with progress bar ─────────────────────────────────────
 
     private fun startStatusRefresh() {
-        val list = vm.watchlist.value
+        val list = items.value
         if (list.isNullOrEmpty()) {
-            Toast.makeText(requireContext(), "Watchlista jest pusta", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), emptyListMessage, Toast.LENGTH_SHORT).show()
             return
         }
         headerStatusyBtn?.isEnabled = false
@@ -270,7 +331,7 @@ class WatchlistFragment : Fragment() {
 
     private fun showSearchDialog() {
         if (!isAdded) return
-        val ctx = ThemeManager.themedContextForTab(requireContext(), ListType.WATCHLIST)
+        val ctx = ThemeManager.themedContextForTab(requireContext(), listType)
         val dialogView = LayoutInflater.from(ctx).inflate(R.layout.dialog_search_anime, null)
 
         val etSearch   = dialogView.findViewById<EditText>(R.id.etSearch)
@@ -278,12 +339,16 @@ class WatchlistFragment : Fragment() {
         val tvStatus   = dialogView.findViewById<android.widget.TextView>(R.id.tvSearchStatus)
         val rvResults  = dialogView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.rvResults)
 
-        // Watchlist has no manual position — hide that field.
+        // Flat lists have no manual position — hide that field.
         dialogView.findViewById<View>(R.id.cardPosition).visibility = View.GONE
+
+        dialogView.findViewById<TextView>(R.id.tvSearchEyebrow).setText(searchEyebrowRes)
+        dialogView.findViewById<TextView>(R.id.tvSearchTitle).setText(searchTitleRes)
+        etSearch.setHint(searchHintRes)
 
         var selected: AnimeSearchResult? = null
         var addButton: android.widget.Button? = null
-        val accent = ThemeManager.primaryColorForTab(requireContext(), ListType.WATCHLIST)
+        val accent = ThemeManager.primaryColorForTab(requireContext(), listType)
         val searchAdapter = AnimeSearchAdapter(accent) { result ->
             selected = result
             addButton?.isEnabled = true
@@ -306,7 +371,7 @@ class WatchlistFragment : Fragment() {
         addButton?.isEnabled = false
         addButton?.setOnClickListener {
             val sel = selected ?: return@setOnClickListener
-            vm.addToWatchlistFromSearch(sel)
+            vm.addToFlatListFromSearch(listType, sel)
             if (isAdded) Toast.makeText(ctx,
                 "Dodano: ${sel.titleEn.ifBlank { sel.titleJp }}", Toast.LENGTH_SHORT).show()
             dialog.dismiss()
@@ -318,11 +383,11 @@ class WatchlistFragment : Fragment() {
             tvStatus.text = "Szukanie…"
             tvStatus.visibility = View.VISIBLE
             btnSearch.isEnabled = false
-            vm.searchAnime(query) { results ->
+            vm.searchForList(listType, query) { results ->
                 btnSearch.isEnabled = true
                 when {
                     results == null   -> {
-                        tvStatus.text = "❌ Błąd połączenia — sprawdź internet"
+                        tvStatus.text = "Błąd połączenia — sprawdź internet"
                         searchAdapter.submitList(emptyList())
                     }
                     results.isEmpty() -> tvStatus.text = "Brak wyników dla \"$query\""
@@ -344,45 +409,40 @@ class WatchlistFragment : Fragment() {
 
     private fun showDeleteConfirmation(item: AnimeItem) {
         if (!isAdded) return
-        vm.removeFromWatchlist(item.id)
-        com.google.android.material.snackbar.Snackbar
-            .make(binding.root, "Usunięto: ${item.title}", com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
-            .setDuration(5000)
-            .setAction("Cofnij") { vm.undoLastDelete() }
-            .show()
-    }
-
-    private fun showDeleteAllConfirmation() {
-        if (!isAdded) return
-        val count = rawList.size
-        if (count == 0) return
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Usuń całą watchlistę")
-            .setMessage("Na pewno usunąć wszystkie $count anime?")
-            .setPositiveButton("Usuń wszystko") { _, _ ->
-                vm.clearList(ListType.WATCHLIST)
-            }
-            .setNegativeButton("Anuluj", null)
-            .show()
+        activeDialog?.dismiss()
+        activeDialog = ConfirmDeleteDialog.show(
+            context = ThemeManager.themedContextForTab(requireContext(), listType),
+            itemTitle = item.title,
+        ) {
+            if (!isAdded) return@show
+            vm.removeFromFlatList(listType, item.id)
+            com.google.android.material.snackbar.Snackbar
+                .make(binding.root, "Usunięto: ${item.title}", com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                .setDuration(5000)
+                .setAction("Cofnij") { vm.undoLastDelete() }
+                .show()
+        }.also { it.setOnDismissListener { activeDialog = null } }
     }
 
     private fun showImportDialog() {
         if (!isAdded) return
-        val ctx = ThemeManager.themedContextForTab(requireContext(), ListType.WATCHLIST)
+        val ctx = ThemeManager.themedContextForTab(requireContext(), listType)
         val dialogView = LayoutInflater.from(ctx).inflate(R.layout.dialog_import, null)
         val etText = dialogView.findViewById<EditText>(R.id.etImportText)
         dialogView.findViewById<View>(R.id.rgImportListType).visibility = View.GONE
 
         MaterialAlertDialogBuilder(ctx)
             .setTitle("Importuj z tekstu")
-            .setMessage("Jedno anime na linię:")
+            .setMessage(importHint)
             .setView(dialogView)
             .setPositiveButton("Importuj") { _, _ ->
                 val text = etText.text.toString()
                 if (text.isBlank()) return@setPositiveButton
-                vm.importFromText(ListType.WATCHLIST, text)
+                vm.importFromText(listType, text)
                 val count = text.lines().filter { it.isNotBlank() }.size
-                if (isAdded) Toast.makeText(ctx, "Zaimportowano $count anime!", Toast.LENGTH_SHORT).show()
+                if (isAdded) Toast.makeText(
+                    ctx, "Zaimportowano $count ${unitLabel(count)}!", Toast.LENGTH_SHORT
+                ).show()
             }
             .setNegativeButton("Anuluj", null)
             .show()
@@ -392,7 +452,7 @@ class WatchlistFragment : Fragment() {
 
     private fun showFindDialog() {
         if (!isAdded) return
-        val themed = ThemeManager.themedContextForTab(requireContext(), ListType.WATCHLIST)
+        val themed = ThemeManager.themedContextForTab(requireContext(), listType)
         val dialogView = LayoutInflater.from(themed)
             .inflate(R.layout.dialog_find_anime, null)
         val et = dialogView.findViewById<EditText>(R.id.etFind)
@@ -425,18 +485,22 @@ class WatchlistFragment : Fragment() {
     private fun copyToClipboard() {
         val list = rawList
         if (list.isEmpty()) {
-            Toast.makeText(requireContext(), "Watchlista jest pusta!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), "$emptyListMessage!", Toast.LENGTH_SHORT).show()
             return
         }
-        val sb = StringBuilder("=== Watchlist ===\n")
+        val sb = StringBuilder("=== $clipboardLabel ===\n")
         list.forEachIndexed { i, item ->
             val score = if (item.malScore != null) "  [MAL: ${"%.2f".format(item.malScore)}]" else ""
             val status = if (item.isOngoing == true) " 🔄" else ""
             sb.append("${i + 1}. ${item.title}$score$status\n")
         }
         val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Watchlist", sb.toString()))
-        Toast.makeText(requireContext(), "Skopiowano ${list.size} anime do schowka!", Toast.LENGTH_SHORT).show()
+        clipboard.setPrimaryClip(ClipData.newPlainText(clipboardLabel, sb.toString()))
+        Toast.makeText(
+            requireContext(),
+            "Skopiowano ${list.size} ${unitLabel(list.size)} do schowka!",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     override fun onDestroyView() {
@@ -450,7 +514,6 @@ class WatchlistFragment : Fragment() {
         adapter = null
         headerCountText = null
         headerSortBtn = null
-        headerSortLabel = null
         headerProgressBar = null
         headerStatusInfo = null
         headerStatusyBtn = null

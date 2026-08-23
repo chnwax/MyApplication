@@ -1,24 +1,97 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Spacing scale -->
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  SPACING — strict 4pt grid. Nothing off-grid anywhere in layouts.   -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <dimen name="space_1">4dp</dimen>
+    <dimen name="space_2">8dp</dimen>
+    <dimen name="space_3">12dp</dimen>
+    <dimen name="space_4">16dp</dimen>
+    <dimen name="space_5">20dp</dimen>
+    <dimen name="space_6">24dp</dimen>
+    <dimen name="space_7">28dp</dimen>
+    <dimen name="space_8">32dp</dimen>
+    <dimen name="space_10">40dp</dimen>
+    <dimen name="space_12">48dp</dimen>
+    <dimen name="space_16">64dp</dimen>
+
+    <!-- Screen gutter — single source of truth for horizontal page padding -->
+    <dimen name="gutter">20dp</dimen>
+    <!-- List content inset. Slightly tighter than the gutter so cards read as full-bleed. -->
+    <dimen name="gutter_list">14dp</dimen>
+    <!-- Bottom padding that clears the floating nav pill -->
+    <dimen name="nav_clearance">116dp</dimen>
+
+    <!-- Legacy aliases — retained so untouched layouts keep resolving -->
     <dimen name="spacing_xs">4dp</dimen>
     <dimen name="spacing_sm">8dp</dimen>
     <dimen name="spacing_md">16dp</dimen>
     <dimen name="spacing_lg">24dp</dimen>
     <dimen name="spacing_xl">32dp</dimen>
 
-    <!-- Corner radii -->
-    <dimen name="corner_card">18dp</dimen>
-    <dimen name="corner_dialog">20dp</dimen>
-    <dimen name="corner_button">17dp</dimen>
-    <dimen name="corner_circle">20dp</dimen>
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  RADII — one ramp. Nested surfaces step down by one rung.           -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <dimen name="radius_xs">8dp</dimen>
+    <dimen name="radius_sm">10dp</dimen>
+    <dimen name="radius_md">14dp</dimen>
+    <dimen name="radius_lg">18dp</dimen>
+    <dimen name="radius_xl">24dp</dimen>
+    <dimen name="radius_2xl">28dp</dimen>
+    <dimen name="radius_pill">100dp</dimen>
 
-    <!-- Text sizes -->
-    <dimen name="text_label">10sp</dimen>
-    <dimen name="text_caption">11sp</dimen>
-    <dimen name="text_body">14sp</dimen>
-    <dimen name="text_body_large">16sp</dimen>
-    <dimen name="text_title_sm">18sp</dimen>
-    <dimen name="text_title">22sp</dimen>
-    <dimen name="text_header">26sp</dimen>
+    <!-- Legacy aliases -->
+    <dimen name="corner_card">18dp</dimen>
+    <dimen name="corner_dialog">24dp</dimen>
+    <dimen name="corner_button">14dp</dimen>
+    <dimen name="corner_circle">100dp</dimen>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  TYPE SCALE — 1.2 ratio, floored at 11sp for legibility.            -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <dimen name="text_label">11sp</dimen>
+    <dimen name="text_caption">12sp</dimen>
+    <dimen name="text_body_sm">13sp</dimen>
+    <dimen name="text_body">15sp</dimen>
+    <dimen name="text_body_large">17sp</dimen>
+    <dimen name="text_title_sm">19sp</dimen>
+    <dimen name="text_title">23sp</dimen>
+    <dimen name="text_header">28sp</dimen>
+    <dimen name="text_display">34sp</dimen>
+
+    <!-- Off-scale on purpose: the ranking numeral sits between the row title (19sp) and the hero
+         title (23sp) so it reads as a peer of the name it ranks, not as a caption beside it. -->
+    <dimen name="text_rank">20sp</dimen>
+
+    <!-- Also off-scale. A centred title is the row's subject, not a label on it, and at 19sp it
+         read as a list entry rather than as a name. One rung short of text_title so the hero card
+         still outranks the plain rows. -->
+    <dimen name="text_row_title">21sp</dimen>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  COMPONENT METRICS                                                 -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <dimen name="stroke_hairline">1dp</dimen>
+    <dimen name="stroke_emphasis">1.5dp</dimen>
+
+    <dimen name="icon_xs">14dp</dimen>
+    <dimen name="icon_sm">18dp</dimen>
+    <dimen name="icon_md">20dp</dimen>
+    <dimen name="icon_lg">24dp</dimen>
+    <dimen name="icon_xl">32dp</dimen>
+
+    <!-- Square icon buttons. touch_target is the accessible minimum. -->
+    <dimen name="touch_target">48dp</dimen>
+    <dimen name="btn_icon">40dp</dimen>
+    <dimen name="btn_icon_sm">34dp</dimen>
+    <dimen name="btn_height">52dp</dimen>
+    <dimen name="btn_height_sm">40dp</dimen>
+
+    <dimen name="nav_pill_height">62dp</dimen>
+    <dimen name="nav_tab_width">76dp</dimen>
+
+    <dimen name="row_min_height">56dp</dimen>
+    <dimen name="hero_card_height">168dp</dimen>
+
 </resources>

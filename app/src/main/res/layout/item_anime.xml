@@ -1,18 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Shared by AnimeAdapter's normal rows and by WatchlistAdapter, so anything set here lands on
+    the tier lists and the watchlist at once; the two adapters override what has to differ.
+
+    cardElevation stays at 0 and no shadow colours are declared. The fill is translucent, and a
+    translucent card that casts a shadow paints a hard dark frame around its own inside — see
+    CardDepth for why.
+-->
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
-    android:layout_marginStart="6dp"
-    android:layout_marginEnd="6dp"
-    app:cardCornerRadius="18dp"
-    app:cardElevation="0dp"
+    android:layout_marginStart="@dimen/gutter_list"
+    android:layout_marginEnd="@dimen/gutter_list"
+    android:layout_marginBottom="@dimen/space_2"
+    android:clickable="true"
+    android:clipToOutline="true"
+    android:focusable="true"
     app:cardBackgroundColor="?attr/colorGlassCard"
-    app:strokeWidth="1dp"
+    app:cardCornerRadius="@dimen/radius_lg"
+    app:cardElevation="0dp"
+    app:rippleColor="@color/ripple_glass"
     app:strokeColor="?attr/colorGlassStroke"
-    android:clipToOutline="true">
+    app:strokeWidth="@dimen/stroke_hairline">
 
     <!-- Subtle top highlight for depth -->
     <View
@@ -23,85 +34,95 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingStart="14dp"
-        android:paddingEnd="10dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="14dp">
+        android:minHeight="@dimen/row_min_height"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/space_2"
+        android:paddingTop="@dimen/space_3"
+        android:paddingEnd="@dimen/space_2"
+        android:paddingBottom="@dimen/space_3">
 
-        <!-- Position pill -->
+        <!--
+            Rank. Fixed 36dp box keeps every title starting at the same x whether the number is 1
+            or 100, and is wide enough for three tabular digits at the rank size.
+
+            Left-aligned inside its box, so the ordinal sits hard against the row's leading edge.
+            The box does the aligning, not the digits, so the ragged right edge of the numeral
+            column never reaches the titles.
+
+            WatchlistAdapter overrides this back to centre, because it paints a pill behind the
+            same view.
+
+            No android:textSize or android:textColor override here: a layout-level textSize silently
+            beats the textAppearance, which is what pinned this numeral at caption size. Colour is
+            owned by the adapters — AnimeAdapter.applyRankBadge() grades it by rank.
+        -->
         <TextView
             android:id="@+id/tvPosition"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:minWidth="36dp"
-            android:gravity="center"
-            android:textSize="@dimen/text_caption"
-            android:textStyle="bold"
-            android:textColor="?attr/colorPrimary"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.04"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:background="@drawable/bg_rank_badge_soft"
-            android:layout_marginEnd="14dp" />
+            android:layout_width="36dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/space_1"
+            android:gravity="start|center_vertical"
+            android:textAppearance="@style/TextAppearance.AnimeApp.Rank" />
 
         <!-- Tier badge (SSS / S / A / B / C / D / F) -->
         <TextView
             android:id="@+id/tvTierBadge"
-            android:layout_width="36dp"
-            android:layout_height="24dp"
-            android:gravity="center"
-            android:textSize="9sp"
-            android:textStyle="bold"
-            android:fontFamily="sans-serif-medium"
-            android:textColor="@color/text_primary"
+            android:layout_width="34dp"
+            android:layout_height="22dp"
+            android:layout_marginEnd="@dimen/space_3"
             android:background="@drawable/bg_tier_badge"
-            android:layout_marginEnd="8dp"
+            android:gravity="center"
+            android:textAppearance="@style/TextAppearance.AnimeApp.Numeric"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/text_label"
             android:visibility="gone" />
 
-        <!-- Title -->
+        <!--
+            Title. Deliberately unbounded: a truncated name is a name you have to tap to read,
+            and these rows exist to be read at a glance. The row grows instead, with
+            row_min_height as the floor so short titles still sit on the common rhythm.
+
+            Flush left. Centring is right for the hero card, which is a poster and centres its
+            billing, but these rows are a plain ranked list: every title starting at the same x
+            gives the eye one edge to run down. A centred title in a list of varying name lengths
+            makes that edge ragged on both sides and turns scanning into reading.
+        -->
         <TextView
             android:id="@+id/tvTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textSize="@dimen/text_body"
-            android:lineSpacingMultiplier="1.15"
-            android:textColor="@color/text_primary"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="-0.005" />
+            android:gravity="start|center_vertical"
+            android:textAppearance="@style/TextAppearance.AnimeApp.RowTitle" />
 
         <!-- Ongoing / episode badge -->
         <TextView
             android:id="@+id/tvOngoingBadge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/label_na_biezaco"
-            android:textSize="8sp"
-            android:textStyle="bold"
-            android:textColor="?attr/colorSecondary"
-            android:letterSpacing="0.12"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
+            android:layout_marginStart="@dimen/space_2"
             android:background="@drawable/bg_badge_ongoing"
-            android:layout_marginStart="8dp"
+            android:paddingStart="@dimen/space_2"
+            android:paddingTop="4dp"
+            android:paddingEnd="@dimen/space_2"
+            android:paddingBottom="4dp"
+            android:text="@string/label_na_biezaco"
+            android:textAppearance="@style/TextAppearance.AnimeApp.Eyebrow"
+            android:textColor="?attr/colorSecondary"
             android:visibility="gone" />
 
-        <!-- Drag handle -->
+        <!-- Drag handle — sole drag affordance; long-press opens the row menu instead -->
         <ImageView
             android:id="@+id/ivDragHandle"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:src="@drawable/ic_drag_handle"
+            android:layout_width="@dimen/btn_icon"
+            android:layout_height="@dimen/btn_icon"
+            android:layout_marginStart="@dimen/space_1"
+            android:alpha="0.5"
+            android:contentDescription="@string/cd_przeciagnij"
             android:scaleType="center"
-            android:layout_marginStart="6dp"
-            android:visibility="gone"
-            android:alpha="0.6"
-            android:contentDescription="@string/cd_przeciagnij" />
+            android:src="@drawable/ic_drag_handle"
+            android:visibility="gone" />
 
         <!-- Rename button (hidden placeholder for binding compat) -->
         <ImageView
@@ -113,14 +134,13 @@
         <!-- Delete button -->
         <ImageView
             android:id="@+id/btnDelete"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:src="@drawable/ic_delete"
+            android:layout_width="@dimen/btn_icon_sm"
+            android:layout_height="@dimen/btn_icon_sm"
+            android:alpha="0.8"
+            android:contentDescription="@string/cd_usun"
             android:scaleType="center"
-            android:layout_marginStart="2dp"
-            android:visibility="gone"
-            android:alpha="0.7"
-            android:contentDescription="@string/cd_usun" />
+            android:src="@drawable/ic_delete"
+            android:visibility="gone" />
 
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

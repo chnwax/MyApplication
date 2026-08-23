@@ -5,6 +5,7 @@ import android.view.View
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
 import androidx.viewpager2.widget.ViewPager2
 import com.example.animelist.databinding.ActivityMainBinding
 import dagger.hilt.android.AndroidEntryPoint
@@ -27,8 +28,12 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
+        // Draw behind the system bars so the ambient artwork reaches the top of the screen instead
+        // of stopping at a flat status bar band. Must precede setContentView.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        setupSystemBars()
 
         onBackPressedDispatcher.addCallback(this) {
             when {
@@ -94,6 +99,29 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Both system bars are made transparent and the chrome is pushed clear of them by hand. The
+     * status bar keeps a soft fade (see [SystemBars.tintTopScrim]) so the clock stays readable over
+     * whatever artwork happens to be scrolling underneath it.
+     */
+    private fun setupSystemBars() {
+        window.statusBarColor     = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = false
+
+        SystemBars.sizeTopScrim(binding.topScrim, dp(18))
+        SystemBars.marginBottom(binding.tabIndicatorBar, dp(22))
+        SystemBars.marginBottom(binding.btnScrollTop, dp(22))
+        SystemBars.heightPlusNav(binding.navScrim, dp(132))
+        SystemBars.padTopAndBottom(binding.settingsContainer)
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    /** The background colour of every screen that inflates under [R.style.Theme_AnimeApp_SettingsDark]. */
+    private fun settingsDeepColor() =
+        androidx.core.content.ContextCompat.getColor(this, R.color.settings_deep)
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("settings_visible", isSettingsVisible)
@@ -110,20 +138,26 @@ class MainActivity : AppCompatActivity() {
         }
         btn.visibility = View.VISIBLE
         btn.alpha = 0f
-        btn.animate().alpha(0.8f).setDuration(200).start()
+        btn.scaleX = 0.8f
+        btn.scaleY = 0.8f
+        btn.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).start()
     }
 
     fun hideScrollTopBtn() {
         val btn = binding.btnScrollTop
         if (btn.visibility != View.VISIBLE) return
-        btn.animate().alpha(0f).setDuration(150).withEndAction {
+        btn.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(150).withEndAction {
             btn.visibility = View.INVISIBLE
         }.start()
     }
 
     fun switchToSettings(action: () -> Unit) {
         if (!isSettingsVisible) {
-            window.statusBarColor = COLOR_SETTINGS_STATUS_BAR
+            // Settings inflates under Theme.AnimeApp.SettingsDark, whose colorBgDeep is a fixed
+            // neutral rather than the active theme's — so reading the *activity* theme here paints
+            // a strip a shade off the page it sits on. Take the colour the fragment actually uses.
+            SystemBars.solidTopScrim(binding.topScrim, settingsDeepColor())
             binding.viewPager.visibility = View.GONE
             binding.tabIndicatorBar.visibility = View.GONE
             binding.btnScrollTop.visibility = View.INVISIBLE
@@ -145,7 +179,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun showAiRecommend() {
-        window.statusBarColor = COLOR_SETTINGS_STATUS_BAR
+        SystemBars.solidTopScrim(binding.topScrim, ThemeManager.bgDeepColor(this))
         binding.viewPager.visibility = View.GONE
         binding.tabIndicatorBar.visibility = View.GONE
         binding.btnScrollTop.visibility = View.INVISIBLE
@@ -167,40 +201,49 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateTabIndicator(page: Int) {
-        val tab = when (page) { 0 -> ListType.GENERAL; 1 -> ListType.ROMANCE; else -> ListType.WATCHLIST }
-        window.statusBarColor = ThemeManager.bgDeepForTab(this, tab)
+        val tab = tabForPage(page)
+        SystemBars.tintTopScrim(binding.topScrim, ThemeManager.bgDeepForTab(this, tab))
 
         val colorGeneral   = COLOR_TAB_GENERAL
         val colorRomance   = COLOR_TAB_ROMANCE
         val colorWatchlist = COLOR_TAB_WATCHLIST
 
-        binding.dotGeneral.alpha   = if (page == 0) 1.0f else 0.25f
-        binding.dotRomance.alpha   = if (page == 1) 1.0f else 0.25f
-        binding.dotWatchlist.alpha = if (page == 2) 1.0f else 0.25f
-
-        binding.dotGeneral.imageTintList   = android.content.res.ColorStateList.valueOf(colorGeneral)
-        binding.dotRomance.imageTintList   = android.content.res.ColorStateList.valueOf(colorRomance)
-        binding.dotWatchlist.imageTintList = android.content.res.ColorStateList.valueOf(colorWatchlist)
-
-        binding.barGeneral.setBackgroundColor(colorGeneral)
-        binding.barRomance.setBackgroundColor(colorRomance)
-        binding.barWatchlist.setBackgroundColor(colorWatchlist)
-
-        binding.barGeneral.alpha   = if (page == 0) 0.9f else 0.0f
-        binding.barRomance.alpha   = if (page == 1) 0.9f else 0.0f
-        binding.barWatchlist.alpha = if (page == 2) 0.9f else 0.0f
+        applyTab(binding.barGeneral,   binding.dotGeneral,   colorGeneral,   page == 0)
+        applyTab(binding.barRomance,   binding.dotRomance,   colorRomance,   page == 1)
+        applyTab(binding.barWatchlist, binding.dotWatchlist, colorWatchlist, page == 2)
     }
+
+    /** Active tab = full-strength icon over an accent underline bar. */
+    private fun applyTab(bar: View, icon: android.widget.ImageView, color: Int, active: Boolean) {
+        bar.setBackgroundColor(color)
+        icon.imageTintList = android.content.res.ColorStateList.valueOf(color)
+        icon.alpha = if (active) 1.0f else 0.25f
+        bar.alpha  = if (active) 0.9f else 0.0f
+    }
+    /** Pages 0 and 2 are flips, so which list they show depends on the current side. */
+    private fun tabForPage(page: Int): ListType = when (page) {
+        0 -> supportFragmentManager.fragments
+            .filterIsInstance<TierFlipFragment>().firstOrNull()?.currentTab() ?: ListType.GENERAL
+        1 -> ListType.ROMANCE
+        else -> supportFragmentManager.fragments
+            .filterIsInstance<WatchFlipFragment>().firstOrNull()?.currentTab() ?: ListType.WATCHLIST
+    }
+
+    /** Called by [TierFlipFragment] / [WatchFlipFragment] once the new side is visible. */
+    fun onFlipSideChanged(tab: ListType) {
+        SystemBars.tintTopScrim(binding.topScrim, ThemeManager.bgDeepForTab(this, tab))
+    }
+
     private fun restoreTabStatusBar() {
         val page = binding.viewPager.currentItem
-        val tab = when (page) { 0 -> ListType.GENERAL; 1 -> ListType.ROMANCE; else -> ListType.WATCHLIST }
-        window.statusBarColor = ThemeManager.bgDeepForTab(this, tab)
+        val tab = tabForPage(page)
+        SystemBars.tintTopScrim(binding.topScrim, ThemeManager.bgDeepForTab(this, tab))
     }
 
     companion object {
         private val COLOR_TAB_GENERAL   = android.graphics.Color.parseColor("#c9a86c")
         private val COLOR_TAB_ROMANCE   = android.graphics.Color.parseColor("#ffb7c5")
         private val COLOR_TAB_WATCHLIST = android.graphics.Color.parseColor("#7dd4de")
-        private val COLOR_SETTINGS_STATUS_BAR = android.graphics.Color.parseColor("#000000")
     }
 
 }

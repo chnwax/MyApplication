@@ -131,6 +131,8 @@ class BackupRepository @Inject constructor(
             put("selected_theme",   themePrefs.getString("selected_theme",   null) ?: JSONObject.NULL)
             put("romance_theme",    themePrefs.getString("romance_theme",    null) ?: JSONObject.NULL)
             put("watchlist_theme",  themePrefs.getString("watchlist_theme",  null) ?: JSONObject.NULL)
+            put("manga_theme",      themePrefs.getString("manga_theme",      null) ?: JSONObject.NULL)
+            put("readlist_theme",   themePrefs.getString("readlist_theme",   null) ?: JSONObject.NULL)
         })
 
         val aiPrefs = ctx.getSharedPreferences("anime_ai_prefs", Context.MODE_PRIVATE)
@@ -218,6 +220,10 @@ class BackupRepository @Inject constructor(
                     ?.let { putString("romance_theme", it) }
                 obj.optString("watchlist_theme").takeIf { it.isNotEmpty() && it != "null" }
                     ?.let { putString("watchlist_theme", it) }
+                obj.optString("manga_theme").takeIf { it.isNotEmpty() && it != "null" }
+                    ?.let { putString("manga_theme", it) }
+                obj.optString("readlist_theme").takeIf { it.isNotEmpty() && it != "null" }
+                    ?.let { putString("readlist_theme", it) }
                 apply()
             }
         }

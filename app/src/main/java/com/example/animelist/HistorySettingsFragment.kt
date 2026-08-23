@@ -52,6 +52,7 @@ class HistorySettingsFragment : BaseSettingsFragment() {
         val density  = resources.displayMetrics.density
         val colorHint    = resources.getColor(R.color.text_hint,    null)
         val colorPrimary = resources.getColor(R.color.text_primary, null)
+        val colorStroke  = resources.getColor(R.color.stroke_subtle, null)
 
         entries.forEachIndexed { idx, entry ->
             // Horizontal divider between rows (not before first)
@@ -61,7 +62,7 @@ class HistorySettingsFragment : BaseSettingsFragment() {
                         android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                         (1 * density).toInt()
                     ).also { it.marginStart = 0 }
-                    setBackgroundColor(0x18FFFFFF)
+                    setBackgroundColor(colorStroke)
                 }
                 binding.llHistoryEntries.addView(divH)
             }
@@ -75,7 +76,8 @@ class HistorySettingsFragment : BaseSettingsFragment() {
             // Time column (monospace, fixed width)
             val tvTime = TextView(ctx).apply {
                 text      = ActionHistory.formatTime(entry.timestamp)
-                textSize  = 11f
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                    resources.getDimension(R.dimen.text_label))
                 typeface  = android.graphics.Typeface.MONOSPACE
                 setTextColor(colorHint)
                 gravity   = android.view.Gravity.CENTER
@@ -94,13 +96,15 @@ class HistorySettingsFragment : BaseSettingsFragment() {
                     it.marginStart = (10 * density).toInt()
                     it.marginEnd   = (12 * density).toInt()
                 }
-                setBackgroundColor(0x30FFFFFF)
+                setBackgroundColor(colorStroke)
             }
 
             // Label
             val tvLabel = TextView(ctx).apply {
                 text      = entry.label
-                textSize  = 13.5f
+                // On the shared type scale rather than an ad-hoc 13.5sp.
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                    resources.getDimension(R.dimen.text_body_sm))
                 setTextColor(colorPrimary)
                 setLineSpacing(0f, 1.25f)
                 layoutParams = android.widget.LinearLayout.LayoutParams(

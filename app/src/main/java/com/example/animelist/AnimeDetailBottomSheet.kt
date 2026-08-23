@@ -9,8 +9,6 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKeys
 import com.example.animelist.databinding.FragmentAnimeDetailBottomSheetBinding
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.shape.CornerFamily
@@ -85,6 +83,8 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
             ListType.WATCHLIST -> ContextCompat.getColor(requireContext(), R.color.watchlist_accent)
             ListType.ROMANCE   -> ContextCompat.getColor(requireContext(), R.color.col_romance)
             ListType.GENERAL   -> ContextCompat.getColor(requireContext(), R.color.col_prim)
+            ListType.MANGA     -> ThemeManager.primaryColorForTab(requireContext(), ListType.MANGA)
+            ListType.READLIST  -> ThemeManager.primaryColorForTab(requireContext(), ListType.READLIST)
         }
 
         binding.tvDetailScore.setTextColor(accentColor)
@@ -98,12 +98,20 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
             binding.tvDetailScore.visibility = View.VISIBLE
         }
 
+        // "Gdzie oglądać" is meaningless for a manga, and an empty section reads as a failed fetch.
+        val isManga = item.listType.isMangaMedium
+        if (isManga) {
+            binding.dividerSynopsisStreaming.visibility = View.GONE
+            binding.tvLabelStreaming.visibility = View.GONE
+            binding.streamingContainer.visibility = View.GONE
+        }
+
         val malId = item.malId
         if (malId == null) {
             binding.tvDetailSynopsis.text = "Brak danych MAL"
             binding.tvDetailSynopsis.visibility = View.VISIBLE
             binding.dividerSynopsisStreaming.visibility = View.GONE
-            binding.tvDetailNoStreaming.visibility = View.VISIBLE
+            if (!isManga) binding.tvDetailNoStreaming.visibility = View.VISIBLE
             return
         }
 
@@ -112,8 +120,15 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
         lifecycleScope.launch {
             try {
                 withTimeout(15_000L) {
-                    val synopsisAndScoreDeferred = async(Dispatchers.IO) { jikan.fetchSynopsisAndScore(malId) }
-                    val sitesDeferred            = async(Dispatchers.IO) { jikan.fetchStreamingSites(malId) }
+                    // A manga's MAL id means nothing to the anime endpoints, so the medium picks
+                    // the route. Manga has no streaming sites at all — that section stays hidden.
+                    val synopsisAndScoreDeferred = async(Dispatchers.IO) {
+                        if (isManga) jikan.fetchMangaSynopsisAndScore(malId)
+                        else jikan.fetchSynopsisAndScore(malId)
+                    }
+                    val sitesDeferred = async(Dispatchers.IO) {
+                        if (isManga) emptyList() else jikan.fetchStreamingSites(malId)
+                    }
 
                     val (synopsis, fetchedScore) = synopsisAndScoreDeferred.await()
                     val sites                    = sitesDeferred.await()
@@ -128,50 +143,20 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
 
                     if (_binding == null || !isAdded) return@withTimeout
 
-                    // Read API keys on IO to avoid blocking main thread with key derivation
-                    val (geminiKey, groqKey) = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                        try {
-                            val sp = EncryptedSharedPreferences.create(
-                                "anime_ai_secure",
-                                MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
-                                requireContext(),
-                                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                            )
-                            (sp.getString("gemini_api_key", "") ?: "") to
-                            (sp.getString("groq_api_key",   "") ?: "")
-                        } catch (_: Exception) { "" to "" }
-                    }
-
-                    // Auto-translate synopsis if available
-                    val finalSynopsis = if (synopsis != null && synopsis.isNotBlank()) {
-                        val hasKey = geminiKey.isNotBlank() || groqKey.isNotBlank()
-                        if (hasKey) {
-                            jikan.translateToPolish(
-                                synopsis, geminiKey,
-                                groqKey.takeIf { it.isNotBlank() }
-                            ) ?: synopsis
-                        } else {
-                            synopsis
-                        }
-                    } else {
-                        synopsis
-                    }
-
-                    // Re-check after potentially long translation call
-                    if (_binding == null || !isAdded) return@withTimeout
-
                     binding.pbDetail.visibility = View.GONE
 
                     binding.tvDetailSynopsis.text = when {
-                        finalSynopsis == null   -> "Błąd połączenia"
-                        finalSynopsis.isBlank() -> "Brak opisu"
-                        else               -> finalSynopsis
+                        synopsis == null   -> "Błąd połączenia"
+                        synopsis.isBlank() -> "Brak opisu"
+                        else               -> synopsis
                     }
                     binding.tvDetailSynopsis.visibility = View.VISIBLE
 
+                    // The "no streaming sites" line is a sibling of the section it belongs to, so
+                    // hiding the section above does not take it with it. For a manga the list is
+                    // empty by construction, and saying so would read as a failed lookup.
                     if (sites.isEmpty()) {
-                        binding.tvDetailNoStreaming.visibility = View.VISIBLE
+                        if (!isManga) binding.tvDetailNoStreaming.visibility = View.VISIBLE
                     } else {
                         val textColor = ContextCompat.getColor(requireContext(), R.color.text_primary)
                         sites.forEach { name ->

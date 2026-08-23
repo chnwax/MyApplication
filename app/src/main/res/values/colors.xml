@@ -35,17 +35,45 @@
     <color name="bg_romance_deep">#160C10</color>
     <color name="bg_romance_surface">#1E1218</color>
     <color name="bg_romance_card">#2A1820</color>
-    <color name="glass_romance_card">#9C2A1820</color>
-    <color name="glass_romance_stroke">#40ffb7c5</color>
+    <color name="glass_romance_card">#7A2A1820</color>
+    <color name="glass_romance_stroke">#4Dffb7c5</color>
 
     <!-- Semantic -->
     <color name="col_delete">#B37474</color>
     <color name="col_delete_bg">#18B37474</color>
 
-    <!-- Text -->
-    <color name="text_primary">#E3DAD0</color>
-    <color name="text_secondary">#877E74</color>
-    <color name="text_hint">#4D4944</color>
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  TEXT — four rungs, each one a deliberate contrast step.           -->
+    <!--  Measured against bg_card (#272420):                               -->
+    <!--    primary   ~11.3:1   secondary ~5.4:1                            -->
+    <!--    tertiary   ~3.4:1   disabled  ~2.1:1 (non-informational only)    -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <color name="text_primary">#EDE6DE</color>
+    <color name="text_secondary">#ACA298</color>
+    <!-- text_hint is the old name for the tertiary rung; it was #4D4944,
+         which failed contrast against every card surface in the app. -->
+    <color name="text_hint">#7E766D</color>
+    <color name="text_tertiary">#7E766D</color>
+    <color name="text_disabled">#5A544E</color>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!--  STATE LAYERS — composited over any surface. Opacity ramp follows  -->
+    <!--  hover < focus < pressed < selected so states stay distinguishable. -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <color name="state_hover">#0FFFFFFF</color>
+    <color name="state_focus">#1AFFFFFF</color>
+    <color name="state_pressed">#26FFFFFF</color>
+    <color name="state_selected">#1FFFFFFF</color>
+    <color name="state_scrim">#99000000</color>
+    <color name="transparent">#00000000</color>
+    <!-- Ripple on a filled accent surface. White would vanish against the
+         light accent, so the on-accent ripple darkens instead. -->
+    <color name="ripple_on_accent">#33000000</color>
+
+    <!-- Fills for tonal / ghost surfaces -->
+    <color name="fill_subtle">#0AFFFFFF</color>
+    <color name="fill_muted">#14FFFFFF</color>
+    <color name="fill_strong">#1FFFFFFF</color>
 
     <!-- Strokes -->
     <color name="stroke_subtle">#2D2A26</color>
@@ -78,8 +106,11 @@
     <color name="drag_handle">#3A3630</color>
 
     <!-- Glass -->
-    <color name="glass_card_bg">#A8272420</color>
-    <color name="glass_stroke">#12E3DAD0</color>
+    <!-- Deliberately well under half-opaque: the ambient backdrop behind the list is what
+         makes these read as glass, and it has to show through. -->
+    <color name="glass_card_bg">#7A231F1B</color>
+    <color name="glass_stroke">#26E3DAD0</color>
+    <color name="ripple_glass">#22FFFFFF</color>
 
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
@@ -106,7 +137,7 @@
     <color name="th_slate_surface">#1A1E22</color>
     <color name="th_slate_card">#242830</color>
     <color name="th_slate_card_el">#2E333C</color>
-    <color name="th_slate_glass">#A8242830</color>
+    <color name="th_slate_glass">#7A242830</color>
     <color name="th_slate_primary">#88A8C8</color>
     <color name="th_slate_primary_dim">#506A88</color>
     <color name="th_slate_secondary">#7ABCAC</color>
@@ -119,7 +150,7 @@
     <color name="th_frost_surface">#1C2428</color>
     <color name="th_frost_card">#262E34</color>
     <color name="th_frost_card_el">#303840</color>
-    <color name="th_frost_glass">#A8262E34</color>
+    <color name="th_frost_glass">#7A262E34</color>
     <color name="th_frost_primary">#80B8CC</color>
     <color name="th_frost_primary_dim">#487888</color>
     <color name="th_frost_secondary">#90B090</color>
@@ -132,7 +163,7 @@
     <color name="th_sage_surface">#1A1E18</color>
     <color name="th_sage_card">#242820</color>
     <color name="th_sage_card_el">#2E322A</color>
-    <color name="th_sage_glass">#A8242820</color>
+    <color name="th_sage_glass">#7A242820</color>
     <color name="th_sage_primary">#A8B870</color>
     <color name="th_sage_primary_dim">#687840</color>
     <color name="th_sage_secondary">#C8A458</color>
@@ -145,7 +176,7 @@
     <color name="th_amethyst_surface">#1A1824</color>
     <color name="th_amethyst_card">#242030</color>
     <color name="th_amethyst_card_el">#2E2A3C</color>
-    <color name="th_amethyst_glass">#A8242030</color>
+    <color name="th_amethyst_glass">#7A242030</color>
     <color name="th_amethyst_primary">#9C88C4</color>
     <color name="th_amethyst_primary_dim">#605080</color>
     <color name="th_amethyst_secondary">#88B4BC</color>
@@ -158,7 +189,7 @@
     <color name="th_mist_surface">#181E20</color>
     <color name="th_mist_card">#20282C</color>
     <color name="th_mist_card_el">#2A3438</color>
-    <color name="th_mist_glass">#A820282C</color>
+    <color name="th_mist_glass">#7A20282C</color>
     <color name="th_mist_primary">#70BCA8</color>
     <color name="th_mist_primary_dim">#3E7864</color>
     <color name="th_mist_secondary">#8898BC</color>
@@ -171,7 +202,7 @@
     <color name="th_dusk_surface">#201414</color>
     <color name="th_dusk_card">#2C1C1C</color>
     <color name="th_dusk_card_el">#382424</color>
-    <color name="th_dusk_glass">#A82C1C1C</color>
+    <color name="th_dusk_glass">#7A2C1C1C</color>
     <color name="th_dusk_primary">#B87A70</color>
     <color name="th_dusk_primary_dim">#784840</color>
     <color name="th_dusk_secondary">#A89060</color>
@@ -184,7 +215,7 @@
     <color name="th_rose_surface">#22181E</color>
     <color name="th_rose_card">#2E2028</color>
     <color name="th_rose_card_el">#3A2A34</color>
-    <color name="th_rose_glass">#A82E2028</color>
+    <color name="th_rose_glass">#7A2E2028</color>
     <color name="th_rose_primary">#C490A8</color>
     <color name="th_rose_primary_dim">#80586C</color>
     <color name="th_rose_secondary">#9090C4</color>
@@ -197,7 +228,7 @@
     <color name="th_gold_surface">#201A14</color>
     <color name="th_gold_card">#2C241C</color>
     <color name="th_gold_card_el">#382E24</color>
-    <color name="th_gold_glass">#A82C241C</color>
+    <color name="th_gold_glass">#7A2C241C</color>
     <color name="th_gold_primary">#C8A040</color>
     <color name="th_gold_primary_dim">#846420</color>
     <color name="th_gold_secondary">#B06860</color>
@@ -210,7 +241,7 @@
     <color name="th_cloud_surface">#1C1C1C</color>
     <color name="th_cloud_card">#282828</color>
     <color name="th_cloud_card_el">#343434</color>
-    <color name="th_cloud_glass">#A8282828</color>
+    <color name="th_cloud_glass">#7A282828</color>
     <color name="th_cloud_primary">#D4C888</color>
     <color name="th_cloud_primary_dim">#887E48</color>
     <color name="th_cloud_secondary">#A8B4BC</color>
@@ -223,7 +254,7 @@
     <color name="th_crystal_surface">#1A1826</color>
     <color name="th_crystal_card">#242032</color>
     <color name="th_crystal_card_el">#2E2A3E</color>
-    <color name="th_crystal_glass">#A8242032</color>
+    <color name="th_crystal_glass">#7A242032</color>
     <color name="th_crystal_primary">#A890C0</color>
     <color name="th_crystal_primary_dim">#6A587C</color>
     <color name="th_crystal_secondary">#88B0A8</color>
@@ -236,7 +267,7 @@
     <color name="th_abyss_surface">#0D1629</color>
     <color name="th_abyss_card">#132038</color>
     <color name="th_abyss_card_el">#1A2D4E</color>
-    <color name="th_abyss_glass">#9C132038</color>
+    <color name="th_abyss_glass">#7A132038</color>
     <color name="th_abyss_primary">#00D4FF</color>
     <color name="th_abyss_primary_dim">#0099BB</color>
     <color name="th_abyss_secondary">#7B68EE</color>
@@ -249,7 +280,7 @@
     <color name="th_synth_surface">#18001F</color>
     <color name="th_synth_card">#24002E</color>
     <color name="th_synth_card_el">#30003C</color>
-    <color name="th_synth_glass">#9C24002E</color>
+    <color name="th_synth_glass">#7A24002E</color>
     <color name="th_synth_primary">#FF0080</color>
     <color name="th_synth_primary_dim">#BB0060</color>
     <color name="th_synth_secondary">#BF00FF</color>
@@ -262,7 +293,7 @@
     <color name="th_tokyo_surface">#24283B</color>
     <color name="th_tokyo_card">#2F3551</color>
     <color name="th_tokyo_card_el">#3B4166</color>
-    <color name="th_tokyo_glass">#9C2F3551</color>
+    <color name="th_tokyo_glass">#7A2F3551</color>
     <color name="th_tokyo_primary">#7AA2F7</color>
     <color name="th_tokyo_primary_dim">#3D59A1</color>
     <color name="th_tokyo_secondary">#BB9AF7</color>
@@ -275,7 +306,7 @@
     <color name="th_crimson_surface">#1E0808</color>
     <color name="th_crimson_card">#2C0E0E</color>
     <color name="th_crimson_card_el">#3A1414</color>
-    <color name="th_crimson_glass">#9C2C0E0E</color>
+    <color name="th_crimson_glass">#7A2C0E0E</color>
     <color name="th_crimson_primary">#FF4444</color>
     <color name="th_crimson_primary_dim">#BB2222</color>
     <color name="th_crimson_secondary">#FF8C69</color>
@@ -288,7 +319,7 @@
     <color name="th_jade_surface">#091E1A</color>
     <color name="th_jade_card">#0F2A25</color>
     <color name="th_jade_card_el">#163830</color>
-    <color name="th_jade_glass">#9C0F2A25</color>
+    <color name="th_jade_glass">#7A0F2A25</color>
     <color name="th_jade_primary">#00D4A0</color>
     <color name="th_jade_primary_dim">#009970</color>
     <color name="th_jade_secondary">#50E3C2</color>
@@ -301,7 +332,7 @@
     <color name="th_teal_surface">#161E1E</color>
     <color name="th_teal_card">#1E2828</color>
     <color name="th_teal_card_el">#252E30</color>
-    <color name="th_teal_glass">#9C1E2828</color>
+    <color name="th_teal_glass">#7A1E2828</color>
     <color name="th_teal_primary">#7dd4de</color>
     <color name="th_teal_primary_dim">#4a9aa8</color>
     <color name="th_teal_secondary">#8AB5A2</color>
@@ -314,7 +345,7 @@
     <color name="th_sakura_surface">#1E1218</color>
     <color name="th_sakura_card">#2A1820</color>
     <color name="th_sakura_card_el">#351E28</color>
-    <color name="th_sakura_glass">#9C2A1820</color>
+    <color name="th_sakura_glass">#7A2A1820</color>
     <color name="th_sakura_primary">#ffb7c5</color>
     <color name="th_sakura_primary_dim">#e8829a</color>
     <color name="th_sakura_secondary">#C8A8D8</color>
@@ -322,15 +353,16 @@
     <color name="th_sakura_stroke">#40ffb7c5</color>
     <color name="th_sakura_outline">#2D1A22</color>
 
-    <!-- Settings Dark — pure black -->
-    <color name="settings_deep">#000000</color>
-    <color name="settings_surface">#0D0D0D</color>
-    <color name="settings_card">#161616</color>
-    <color name="settings_card_el">#202020</color>
-    <color name="settings_glass">#9C161616</color>
-    <color name="settings_stroke">#20FFFFFF</color>
-    <color name="settings_primary">#727070</color>
-    <color name="settings_primary_dim">#505050</color>
-    <color name="settings_outline">#252525</color>
+    <!-- Settings Dark — near-black neutral. The accent is a warm off-white
+         rather than mid-gray: gray-on-gray was the flattest surface in the app. -->
+    <color name="settings_deep">#0A0A0B</color>
+    <color name="settings_surface">#0F0F11</color>
+    <color name="settings_card">#161618</color>
+    <color name="settings_card_el">#1F1F23</color>
+    <color name="settings_glass">#B3161618</color>
+    <color name="settings_stroke">#1FFFFFFF</color>
+    <color name="settings_primary">#D6D1CA</color>
+    <color name="settings_primary_dim">#8A857E</color>
+    <color name="settings_outline">#242428</color>
 
 </resources>

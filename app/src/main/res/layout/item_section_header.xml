@@ -1,64 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Section divider. Doubles as the draggable tier-separator row, so the label
+    is left-anchored and the rule takes the slack — a centred label would jump
+    around as separators are renamed.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingStart="24dp"
-    android:paddingEnd="12dp"
-    android:paddingTop="22dp"
-    android:paddingBottom="10dp">
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/gutter"
+    android:paddingTop="@dimen/space_6"
+    android:paddingEnd="@dimen/space_3"
+    android:paddingBottom="@dimen/space_3">
 
-    <!-- Vertical accent bar -->
+    <!-- Accent bar. Recoloured at bind time with a fading GradientDrawable. -->
     <View
         android:id="@+id/viewAccent"
         android:layout_width="3dp"
-        android:layout_height="18dp"
-        android:background="@drawable/bg_section_accent"
-        android:layout_marginEnd="12dp" />
+        android:layout_height="20dp"
+        android:layout_marginEnd="@dimen/space_3"
+        android:background="@drawable/bg_section_accent" />
 
-    <!-- Section title -->
     <TextView
         android:id="@+id/tvSectionTitle"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:text="@string/label_sekcja"
-        android:textSize="@dimen/text_label"
-        android:textStyle="bold"
-        android:textColor="?attr/colorTertiary"
-        android:fontFamily="sans-serif-medium"
-        android:letterSpacing="0.20" />
+        android:textAppearance="@style/TextAppearance.AnimeApp.Eyebrow"
+        android:textColor="?attr/colorTertiary" />
+
+    <!-- Hairline rule fills the gap so the row reads as one continuous divider -->
+    <View
+        android:layout_width="0dp"
+        android:layout_height="@dimen/stroke_hairline"
+        android:layout_marginStart="@dimen/space_3"
+        android:layout_marginEnd="@dimen/space_2"
+        android:layout_weight="1"
+        android:background="?attr/colorGlassStroke" />
+
+    <!-- Drag handle — shown only when this row is used as a tier separator -->
+    <ImageView
+        android:id="@+id/ivSepDrag"
+        android:layout_width="@dimen/btn_icon"
+        android:layout_height="@dimen/btn_icon"
+        android:alpha="0.55"
+        android:contentDescription="@string/cd_przeciagnij"
+        android:scaleType="center"
+        android:src="@drawable/ic_drag_handle"
+        android:visibility="gone" />
 
     <ImageView
         android:id="@+id/btnSearch"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_marginEnd="2dp"
-        android:padding="8dp"
-        android:src="@android:drawable/ic_menu_search"
-        app:tint="?attr/colorPrimary"
-        android:alpha="0.7"
+        android:layout_width="@dimen/btn_icon"
+        android:layout_height="@dimen/btn_icon"
+        android:background="@drawable/bg_icon_ghost"
         android:clickable="true"
-        android:focusable="true"
-        android:visibility="visible"
         android:contentDescription="@string/cd_szukaj_na_liscie"
-        android:background="?attr/selectableItemBackgroundBorderless" />
+        android:focusable="true"
+        android:padding="@dimen/space_2"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_search_24"
+        app:tint="?attr/colorPrimary" />
 
     <ImageView
         android:id="@+id/btnScroll"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_marginEnd="8dp"
-        android:padding="8dp"
-        android:src="@drawable/ic_nav_down"
-        app:tint="?attr/colorPrimary"
-        android:alpha="0.5"
+        android:layout_width="@dimen/btn_icon"
+        android:layout_height="@dimen/btn_icon"
+        android:layout_marginStart="@dimen/space_1"
+        android:background="@drawable/bg_icon_ghost"
         android:clickable="true"
-        android:focusable="true"
-        android:visibility="visible"
         android:contentDescription="@string/cd_przewin_do_sekcji"
-        android:background="?attr/selectableItemBackgroundBorderless" />
+        android:focusable="true"
+        android:padding="@dimen/space_2"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_nav_down"
+        app:tint="?attr/colorPrimary" />
 
 </LinearLayout>

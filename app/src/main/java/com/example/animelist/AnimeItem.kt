@@ -29,10 +29,18 @@ data class AnimeItem(
 ) : Parcelable
 
 enum class ListType {
-    GENERAL, ROMANCE, WATCHLIST;
+    GENERAL, ROMANCE, WATCHLIST, MANGA, READLIST;
     val label get() = when (this) {
         GENERAL   -> "Ogólna"
         ROMANCE   -> "Romans"
         WATCHLIST -> "Watchlista"
+        MANGA     -> "Manga"
+        READLIST  -> "Readlista"
     }
+
+    /**
+     * Manga and anime live in separate MAL id namespaces and separate API endpoints, so anything
+     * that talks to Jikan/Tenrai has to branch on this rather than on a single list constant.
+     */
+    val isMangaMedium get() = this == MANGA || this == READLIST
 }

@@ -37,10 +37,17 @@ class AnimeViewModel @Inject constructor(
         repo.observeRomance().asLiveData(Dispatchers.IO)
     val watchlist: LiveData<List<AnimeItem>> =
         repo.observeWatchlist().asLiveData(Dispatchers.IO)
+    val mangaList: LiveData<List<AnimeItem>> =
+        repo.observeManga().asLiveData(Dispatchers.IO)
+    /** Manga counterpart of [watchlist] — the "to read" side of the watchlist tab flip. */
+    val readlist: LiveData<List<AnimeItem>> =
+        repo.observeReadlist().asLiveData(Dispatchers.IO)
     val generalSeparators: LiveData<List<TierSeparator>> =
         repo.observeGeneralSeparators().asLiveData(Dispatchers.IO)
     val romanceSeparators: LiveData<List<TierSeparator>> =
         repo.observeRomanceSeparators().asLiveData(Dispatchers.IO)
+    val mangaSeparators: LiveData<List<TierSeparator>> =
+        repo.observeMangaSeparators().asLiveData(Dispatchers.IO)
 
     private var cachedBackdropLimit: Int = application
         .getSharedPreferences(AnimeAdapter.PREFS_NAME, android.content.Context.MODE_PRIVATE)
@@ -49,6 +56,12 @@ class AnimeViewModel @Inject constructor(
     init {
         fetchMissingBackdrops(ListType.GENERAL)
         fetchMissingBackdrops(ListType.ROMANCE)
+        fetchMissingBackdrops(ListType.MANGA)
+        // The flat lists fetch artwork at insert time, but a rate-limited or offline add leaves a
+        // row bare forever otherwise — and with no artwork the ambient backdrop behind the list
+        // never comes up, which reads as a broken flat background.
+        fetchMissingBackdrops(ListType.WATCHLIST)
+        fetchMissingBackdrops(ListType.READLIST)
         viewModelScope.launch(Dispatchers.IO) {
             backupTrigger.debounce(2000L).collect { backupRepo.doAutoBackup() }
         }
@@ -65,11 +78,15 @@ class AnimeViewModel @Inject constructor(
             ListType.GENERAL   -> generalList.value ?: emptyList()
             ListType.ROMANCE   -> romanceList.value ?: emptyList()
             ListType.WATCHLIST -> watchlist.value  ?: emptyList()
+            ListType.MANGA     -> mangaList.value  ?: emptyList()
+            ListType.READLIST  -> readlist.value   ?: emptyList()
         }
         val separators = when (type) {
             ListType.GENERAL   -> generalSeparators.value ?: emptyList()
             ListType.ROMANCE   -> romanceSeparators.value ?: emptyList()
-            ListType.WATCHLIST -> emptyList()
+            ListType.MANGA     -> mangaSeparators.value   ?: emptyList()
+            // Flat lists: no tier dividers, so the visible rank is the DB position.
+            ListType.WATCHLIST, ListType.READLIST -> emptyList()
         }
         if (separators.isEmpty()) return animeRank
         data class RowPos(val position: Int, val isSep: Boolean)
@@ -95,11 +112,14 @@ class AnimeViewModel @Inject constructor(
             ListType.GENERAL   -> generalList.value ?: emptyList()
             ListType.ROMANCE   -> romanceList.value ?: emptyList()
             ListType.WATCHLIST -> watchlist.value   ?: emptyList()
+            ListType.MANGA     -> mangaList.value   ?: emptyList()
+            ListType.READLIST  -> readlist.value    ?: emptyList()
         }
         val seps = when (type) {
             ListType.GENERAL   -> generalSeparators.value ?: emptyList()
             ListType.ROMANCE   -> romanceSeparators.value ?: emptyList()
-            ListType.WATCHLIST -> emptyList()
+            ListType.MANGA     -> mangaSeparators.value   ?: emptyList()
+            ListType.WATCHLIST, ListType.READLIST -> emptyList()
         }
         val combined = (anime.map { Triple(it.position, it.id, false) } +
                         seps.map  { Triple(it.position, 0L,    true)  })
@@ -192,22 +212,34 @@ class AnimeViewModel @Inject constructor(
         }
     }
 
-    fun addToWatchlistFromSearch(result: AnimeSearchResult, onDone: (() -> Unit)? = null) {
+    fun addToWatchlistFromSearch(result: AnimeSearchResult, onDone: (() -> Unit)? = null) =
+        addToFlatListFromSearch(ListType.WATCHLIST, result, onDone)
+
+    /** Appends to a flat list — [ListType.WATCHLIST] or [ListType.READLIST]. */
+    fun addToFlatListFromSearch(
+        type: ListType,
+        result: AnimeSearchResult,
+        onDone: (() -> Unit)? = null
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
-            repo.addToWatchlistFromSearch(result)
-            ActionHistory.add(getApplication(), "➕ Dodano do watchlisty \"${result.titleEn}\"")
+            repo.addToFlatListFromSearch(type, result)
+            val where = if (type == ListType.WATCHLIST) "watchlisty" else "readlisty"
+            ActionHistory.add(getApplication(), "➕ Dodano do $where \"${result.titleEn}\"")
             saveAutoBackup()
             withContext(Dispatchers.Main) { onDone?.invoke() }
         }
     }
 
-    fun removeFromWatchlist(id: Long) {
+    fun removeFromWatchlist(id: Long) = removeFromFlatList(ListType.WATCHLIST, id)
+
+    fun removeFromFlatList(type: ListType, id: Long) {
         viewModelScope.launch(Dispatchers.IO) {
             val item = dao.getById(id)
-            if (item != null) undoBuffer = Pair(ListType.WATCHLIST, item)
+            if (item != null) undoBuffer = Pair(type, item)
             val title = repo.getTitle(id)
-            repo.removeFromWatchlist(id)
-            ActionHistory.add(getApplication(), "🗑 Usunięto z watchlisty \"$title\"")
+            repo.removeAnime(type, id)
+            val where = if (type == ListType.WATCHLIST) "watchlisty" else "readlisty"
+            ActionHistory.add(getApplication(), "🗑 Usunięto z $where \"$title\"")
             saveAutoBackup()
         }
     }
@@ -215,7 +247,12 @@ class AnimeViewModel @Inject constructor(
     fun undoLastDelete() {
         val (_, item) = undoBuffer ?: return
         undoBuffer = null
-        viewModelScope.launch(Dispatchers.IO) { dao.insert(item) }
+        viewModelScope.launch(Dispatchers.IO) {
+            // removeAnime() renumbered the rows below and deleted the cached backdrop file,
+            // so re-insert through the shifting path and drop the now-dangling local path.
+            repo.reAddItem(item.copy(localImagePath = null))
+            saveAutoBackup()
+        }
     }
 
     fun updateMalId(item: AnimeItem, malId: Int?) {
@@ -300,6 +337,18 @@ class AnimeViewModel @Inject constructor(
             val results = jikan.searchAnime(query)
             withContext(Dispatchers.Main) { onResult(results) }
         }
+    }
+
+    fun searchManga(query: String, onResult: (List<AnimeSearchResult>?) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val results = jikan.searchManga(query)
+            withContext(Dispatchers.Main) { onResult(results) }
+        }
+    }
+
+    /** Routes to the anime or manga endpoint depending on which list is being filled. */
+    fun searchForList(type: ListType, query: String, onResult: (List<AnimeSearchResult>?) -> Unit) {
+        if (type.isMangaMedium) searchManga(query, onResult) else searchAnime(query, onResult)
     }
 
     /** Powód ostatniego błędu wyszukiwania Jikan (do wyświetlenia w UI). */
@@ -404,9 +453,10 @@ class AnimeViewModel @Inject constructor(
         }
     }
 
-    fun fetchCoversForAnime(malId: Int, onResult: (List<String>) -> Unit) {
+    fun fetchCoversForAnime(malId: Int, type: ListType, onResult: (List<String>) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val urls = jikan.fetchAllCoversWithMain(malId)
+            val urls = if (type.isMangaMedium) jikan.fetchMangaCovers(malId)
+                       else jikan.fetchAllCoversWithMain(malId)
             withContext(Dispatchers.Main) { onResult(urls) }
         }
     }
@@ -431,7 +481,9 @@ class AnimeViewModel @Inject constructor(
     fun autoAssignMalIds(onProgress: (current: Int, total: Int) -> Unit,
                          onResult: (assigned: Int) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val allItems = (dao.getByType(ListType.GENERAL.name) + dao.getByType(ListType.ROMANCE.name))
+            val allItems = (dao.getByType(ListType.GENERAL.name) +
+                            dao.getByType(ListType.ROMANCE.name) +
+                            dao.getByType(ListType.MANGA.name))
                 .filter { it.malId == null }
                 .distinctBy { it.id }
             val total = allItems.size
@@ -442,7 +494,9 @@ class AnimeViewModel @Inject constructor(
                 if (idx % 5 == 0 || idx == total - 1) {
                     withContext(Dispatchers.Main) { onProgress(idx + 1, total) }
                 }
-                val malId = jikan.fetchMalIdByTitle(item.title)
+                // Manga IDs live in a different MAL namespace, so they need the manga endpoint.
+                val malId = if (item.listType.isMangaMedium) jikan.fetchMangaMalIdByTitle(item.title)
+                            else jikan.fetchMalIdByTitle(item.title)
                 if (malId != null) { repo.updateMalId(item, malId, cachedBackdropLimit); assigned++ }
                 kotlinx.coroutines.delay(TENRAI_REQUEST_SPACING_MS)
             }

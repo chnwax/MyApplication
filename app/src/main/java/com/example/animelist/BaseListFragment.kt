@@ -38,13 +38,13 @@ abstract class BaseListFragment : Fragment() {
     protected abstract val listType: ListType
     protected abstract val isRomance: Boolean
     protected abstract val mainHeaderId: Long
-    protected abstract val sectionHeaderId: Long
     protected abstract val scrollColor: Int   // @ColorInt
 
     // === View accessors — backed by subclass binding ===
     protected abstract fun rv(): RecyclerView
     protected abstract fun emptyView(): View
     protected abstract fun rootView(): View
+    protected abstract fun ambientView(): ImageView
 
     // === State ===
     protected lateinit var animeAdapter: AnimeAdapter
@@ -54,10 +54,18 @@ abstract class BaseListFragment : Fragment() {
     protected var activeDialog: androidx.appcompat.app.AlertDialog? = null
 
     private val listLiveData: LiveData<List<AnimeItem>>
-        get() = if (listType == ListType.GENERAL) vm.generalList else vm.romanceList
+        get() = when (listType) {
+            ListType.ROMANCE -> vm.romanceList
+            ListType.MANGA   -> vm.mangaList
+            else             -> vm.generalList
+        }
 
     private val separatorsLiveData: LiveData<List<TierSeparator>>
-        get() = if (listType == ListType.GENERAL) vm.generalSeparators else vm.romanceSeparators
+        get() = when (listType) {
+            ListType.ROMANCE -> vm.romanceSeparators
+            ListType.MANGA   -> vm.mangaSeparators
+            else             -> vm.generalSeparators
+        }
 
     // === Lifecycle ===
 
@@ -67,6 +75,10 @@ abstract class BaseListFragment : Fragment() {
         setupConcatAdapter()
         setupRecyclerView()
         setupScrollListener()
+        AmbientBackdrop.install(ambientView())
+        // The window is edge-to-edge, so the list has to make its own room for the status bar.
+        // clipToPadding is false in the layouts, which is what lets rows scroll up behind it.
+        SystemBars.padTop(rv())
         observeList()
         rv().post {
             animeAdapter.notifyItemRangeChanged(0, animeAdapter.itemCount, AnimeAdapter.PAYLOAD_OFFSET)
@@ -127,19 +139,22 @@ abstract class BaseListFragment : Fragment() {
     }
 
     private fun setupConcatAdapter() {
-        val mainHeader    = HeaderAdapter(R.layout.item_list_header,    mainHeaderId)    { v -> bindMainHeader(v) }
-        val sectionHeader = HeaderAdapter(R.layout.item_section_header, sectionHeaderId) { v -> bindSectionHeader(v) }
+        val mainHeader = HeaderAdapter(R.layout.item_list_header, mainHeaderId) { v -> bindMainHeader(v) }
         val config = ConcatAdapter.Config.Builder()
             .setIsolateViewTypes(true)
             .setStableIdMode(ConcatAdapter.Config.StableIdMode.NO_STABLE_IDS)
             .build()
-        concatAdapter = ConcatAdapter(config, mainHeader, sectionHeader, animeAdapter)
+        concatAdapter = ConcatAdapter(config, mainHeader, animeAdapter)
     }
 
     private fun setupRecyclerView() {
         rv().apply {
             layoutManager = LinearLayoutManager(requireContext())
             setHasFixedSize(true)
+            // Rows are focusable (they ripple and take long-presses). Without this the RecyclerView
+            // hands initial focus to the first row and scrolls it fully into view, so the list opens
+            // already past its own header and the user has to scroll back up.
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
             adapter = concatAdapter
             itemAnimator = null
             setItemViewCacheSize(20)
@@ -148,7 +163,9 @@ abstract class BaseListFragment : Fragment() {
                 setMaxRecycledViews(2, 20)
             })
         }
-        dragHelper = ItemTouchHelper(DragDropCallback(isRomance = isRomance, enableSwipeDelete = false))
+        dragHelper = ItemTouchHelper(
+            DragDropCallback(isRomance = isRomance, enableSwipeDelete = false, longPressDrag = false)
+        )
         dragHelper!!.attachToRecyclerView(rv())
         animeAdapter.attachTouchHelper(dragHelper!!)
     }
@@ -192,9 +209,26 @@ abstract class BaseListFragment : Fragment() {
                 if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
                     suppressShowBtn = false
                 }
+                // Follow the artwork the user has scrolled to, but only once the list settles —
+                // swapping the ambient image mid-fling reads as flicker.
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) syncAmbient()
             }
         })
     }
+
+    /** Feeds the ambient backdrop the topmost real anime currently on screen. */
+    private fun syncAmbient() {
+        val list = listLiveData.value ?: return
+        val lm = rv().layoutManager as? LinearLayoutManager ?: return
+        val first = lm.findFirstVisibleItemPosition().coerceAtLeast(0)
+        // The header adapter occupies the first slot of the ConcatAdapter.
+        val item = list.getOrNull(first - HEADER_COUNT)
+            ?: list.firstOrNull { it.backdropUrl != null || it.localImagePath != null }
+        AmbientBackdrop.show(ambientView(), item)
+    }
+
+    /** The list must open on its own header, not wherever the first layout pass happened to land. */
+    private var settledAtTop = false
 
     private fun observeList() {
         listLiveData.observe(viewLifecycleOwner) { anime ->
@@ -202,6 +236,11 @@ abstract class BaseListFragment : Fragment() {
             animeAdapter.setItems(anime, seps)
             countText?.text = "${anime.size} anime"
             emptyView().visibility = if (anime.isEmpty()) View.VISIBLE else View.GONE
+            if (!settledAtTop && anime.isNotEmpty()) {
+                settledAtTop = true
+                rv().post { (rv().layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(0, 0) }
+            }
+            rv().post { syncAmbient() }
         }
         separatorsLiveData.observe(viewLifecycleOwner) { seps ->
             val anime = listLiveData.value ?: emptyList()
@@ -212,8 +251,17 @@ abstract class BaseListFragment : Fragment() {
     // === Abstract header binding — implemented by subclasses ===
 
     protected abstract fun bindMainHeader(v: View)
-    protected abstract fun bindSectionHeader(v: View)
     protected abstract fun showSeparatorDialog()
+
+    /**
+     * Jump to the bottom of the list. Counted off the ConcatAdapter rather than the anime count:
+     * separators are rows too, so the anime count alone lands short by however many exist.
+     */
+    protected fun scrollToListEnd() {
+        val last = concatAdapter.itemCount - 1
+        if (last < 0) return
+        (rv().layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(last, 0)
+    }
 
     // === Shared dialogs and actions ===
 
@@ -267,7 +315,8 @@ abstract class BaseListFragment : Fragment() {
                 val list = listLiveData.value ?: return@setPositiveButton
                 val index = list.indexOfFirst { it.title.contains(query, ignoreCase = true) }
                 if (index != -1) {
-                    (rv().layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(index + 2, 0)
+                    // +1: the header adapter occupies the first slot of the ConcatAdapter.
+                    (rv().layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(index + 1, 0)
                 } else {
                     Toast.makeText(requireContext(), "Nie znaleziono: $query", Toast.LENGTH_SHORT).show()
                 }
@@ -327,11 +376,11 @@ abstract class BaseListFragment : Fragment() {
             if (q.isEmpty()) return
             tvStatus.text = "Szukanie…"; tvStatus.visibility = View.VISIBLE
             btnSearch.isEnabled = false
-            vm.searchAnime(q) { results ->
+            vm.searchForList(listType, q) { results ->
                 btnSearch.isEnabled = true
                 when {
                     results == null   -> tvStatus.text =
-                        "❌ Błąd połączenia z API" + (vm.lastJikanError()?.let { "\n($it)" } ?: "")
+                        "Błąd połączenia z API" + (vm.lastJikanError()?.let { "\n($it)" } ?: "")
                     results.isEmpty() -> tvStatus.text = "Brak wyników"
                     else -> { tvStatus.text = "${results.size} wyników"; searchAdapter.submitList(results) }
                 }
@@ -379,22 +428,35 @@ abstract class BaseListFragment : Fragment() {
 
     protected fun showDeleteDialog(item: AnimeItem, onConfirm: () -> Unit) {
         if (!isAdded) return
-        onConfirm()
-        Snackbar.make(rootView(), "Usunięto: ${item.title}", Snackbar.LENGTH_LONG)
-            .setDuration(5000)
-            .setAction("Cofnij") { vm.undoLastDelete() }
-            .show()
+        activeDialog?.dismiss()
+        activeDialog = ConfirmDeleteDialog.show(
+            context = ThemeManager.themedContextForTab(requireContext(), listType),
+            itemTitle = item.title,
+        ) {
+            if (!isAdded) return@show
+            onConfirm()
+            Snackbar.make(rootView(), "Usunięto: ${item.title}", Snackbar.LENGTH_LONG)
+                .setDuration(5000)
+                .setAction("Cofnij") { vm.undoLastDelete() }
+                .show()
+        }.also { it.setOnDismissListener { activeDialog = null } }
+    }
+
+    private companion object {
+        /** ConcatAdapter puts the main HeaderAdapter ahead of the anime rows. */
+        const val HEADER_COUNT = 1
     }
 
     protected fun showSeparatorDeleteDialog(sep: TierSeparator, onConfirm: () -> Unit) {
         if (!isAdded) return
         activeDialog?.dismiss()
-        activeDialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Potwierdzenie")
-            .setMessage("Usunąć separator \"${sep.label}\"?")
-            .setPositiveButton("Usuń") { _, _ -> onConfirm() }
-            .setNegativeButton("Anuluj", null)
-            .also { it.setOnDismissListener { activeDialog = null } }
-            .show()
+        activeDialog = ConfirmDeleteDialog.show(
+            context = ThemeManager.themedContextForTab(requireContext(), listType),
+            itemTitle = sep.label,
+            eyebrow = getString(R.string.label_separator),
+            title = getString(R.string.title_usunac_separator),
+            confirmLabel = R.string.menu_usun_separator,
+            noteRes = null,
+        ) { onConfirm() }.also { it.setOnDismissListener { activeDialog = null } }
     }
 }

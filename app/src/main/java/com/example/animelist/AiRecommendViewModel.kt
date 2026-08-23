@@ -7,7 +7,16 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class SourceMode { BOTH, GENERAL, ROMANCE }
+/** Which tier lists are read to work out what the user likes. */
+enum class SourceMode { BOTH, GENERAL, ROMANCE, MANGA }
+
+/**
+ * What medium the answer should be in, which is a separate axis from [SourceMode]: taste read off
+ * the anime tier lists translates to manga perfectly well, and that cross-medium pairing is the
+ * whole point of the toggle.
+ */
+enum class TargetMedium { ANIME, MANGA }
+
 enum class AiProvider { GROQ, GEMINI }
 
 @HiltViewModel
@@ -21,6 +30,7 @@ class AiRecommendViewModel @Inject constructor(
     val chatResult   = MutableLiveData<Result<String>?>(null)
 
     var sourceMode       = SourceMode.BOTH
+    var targetMedium     = TargetMedium.ANIME
     var includeWatchlist = true
     var aiProvider       = AiProvider.GROQ
 
@@ -30,6 +40,7 @@ class AiRecommendViewModel @Inject constructor(
         count: Int,
         generalItems: List<AnimeItem>,
         romanceItems: List<AnimeItem>,
+        mangaItems: List<AnimeItem>,
         watchlistItems: List<AnimeItem>,
         customTemplate: String?
     ) {
@@ -37,8 +48,8 @@ class AiRecommendViewModel @Inject constructor(
         result.value = null
         viewModelScope.launch {
             val prompt = repo.buildPrompt(
-                generalItems, romanceItems, watchlistItems,
-                sourceMode, includeWatchlist, count, customTemplate
+                generalItems, romanceItems, mangaItems, watchlistItems,
+                sourceMode, targetMedium, includeWatchlist, count, customTemplate
             )
             val raw = when {
                 !groqKey.isNullOrBlank()   -> repo.callGroq(groqKey, prompt)
@@ -56,14 +67,15 @@ class AiRecommendViewModel @Inject constructor(
         question: String,
         generalItems: List<AnimeItem>,
         romanceItems: List<AnimeItem>,
+        mangaItems: List<AnimeItem>,
         watchlistItems: List<AnimeItem>
     ) {
         isChatLoading.value = true
         chatResult.value = null
         viewModelScope.launch {
             val prompt = repo.buildChatPrompt(
-                question, generalItems, romanceItems, watchlistItems,
-                sourceMode, includeWatchlist
+                question, generalItems, romanceItems, mangaItems, watchlistItems,
+                sourceMode, targetMedium, includeWatchlist
             )
             val raw = when {
                 !groqKey.isNullOrBlank()   -> repo.callGroq(groqKey, prompt)

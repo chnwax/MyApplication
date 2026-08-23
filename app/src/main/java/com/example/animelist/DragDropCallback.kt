@@ -9,15 +9,21 @@ import androidx.recyclerview.widget.RecyclerView
  * ItemTouchHelper callback supporting:
  *  - Drag UP / DOWN to reorder
  *  - Swipe LEFT to delete (optional)
+ *
+ * [longPressDrag] must stay false on any list whose rows also handle long-press
+ * themselves — otherwise ItemTouchHelper starts a drag at the same moment the
+ * row's OnLongClickListener opens its menu, and both gestures run at once.
  */
 class DragDropCallback(
     private val isRomance: Boolean = false,
-    private val enableSwipeDelete: Boolean = true
+    private val enableSwipeDelete: Boolean = true,
+    private val longPressDrag: Boolean = true
 ) : ItemTouchHelper.SimpleCallback(
     ItemTouchHelper.UP or ItemTouchHelper.DOWN,
     if (enableSwipeDelete) ItemTouchHelper.LEFT else 0
 ) {
     private var activeAdapter: DragDropAdapter? = null
+    private var restingElevation = 0f
 
     override fun onMove(
         recyclerView: RecyclerView,
@@ -32,11 +38,16 @@ class DragDropCallback(
     }
 
     override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-        (viewHolder.bindingAdapter as? DragDropAdapter)
-            ?.onItemSwiped(viewHolder.bindingAdapterPosition)
+        val adapter = viewHolder.bindingAdapter as? DragDropAdapter ?: return
+        // A swipe only *proposes* a delete — the list asks for confirmation first. ItemTouchHelper
+        // parks the dismissed view off-screen and only resets its translation once the row is
+        // detached, so on a cancelled delete the row would stay invisible until the list is rebuilt.
+        val v = viewHolder.itemView
+        v.post { v.translationX = 0f; v.translationY = 0f }
+        adapter.onItemSwiped(viewHolder.bindingAdapterPosition)
     }
 
-    override fun isLongPressDragEnabled() = true
+    override fun isLongPressDragEnabled() = longPressDrag
     override fun isItemViewSwipeEnabled() = enableSwipeDelete
 
     override fun getDragDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int =
@@ -44,6 +55,11 @@ class DragDropCallback(
 
     override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
         super.onSelectedChanged(viewHolder, actionState)
+        // Hero rows rest higher than normal rows, so remember what this one had
+        // instead of flattening everything back to a single value in clearView().
+        if (actionState != ItemTouchHelper.ACTION_STATE_IDLE) {
+            (viewHolder?.itemView as? MaterialCardView)?.let { restingElevation = it.cardElevation }
+        }
         when (actionState) {
             ItemTouchHelper.ACTION_STATE_DRAG -> {
                 activeAdapter = viewHolder?.bindingAdapter as? DragDropAdapter
@@ -60,7 +76,11 @@ class DragDropCallback(
                         }
                         v.strokeColor = ThemeManager.primaryColor(v.context)
                         v.strokeWidth = (2 * v.context.resources.displayMetrics.density).toInt()
-                        v.cardElevation = 12f
+                        // A row that rests flat is a glass row, and a translucent card must not be
+                        // raised — see CardDepth. Lifting it here would paint the same shadow-ring
+                        // artifact through the card, only four times wider. Its lift is carried by
+                        // the scale and the stroke instead.
+                        if (restingElevation > 0f) v.setCardElevationDp(CardDepth.DRAGGING_DP)
                     }
                     v.alpha = 0.95f
                 }
@@ -85,7 +105,7 @@ class DragDropCallback(
                     v.strokeColor = GLASS_STROKE_COLOR
                 }
                 v.strokeWidth = (1 * v.context.resources.displayMetrics.density).toInt()
-                v.cardElevation = 0f
+                v.cardElevation = restingElevation
             }
             v.alpha = 1f
         }
@@ -94,6 +114,30 @@ class DragDropCallback(
     companion object {
         private val GLASS_STROKE_COLOR = android.graphics.Color.parseColor("#33FFFFFF")
     }
+}
+
+/**
+ * MaterialCardView.cardElevation is in raw pixels, so every value here is converted at the call site.
+ *
+ * [GLASS_DP] is zero and has to stay zero. A translucent card cannot cast a shadow. HWUI assumes
+ * every shadow caster is an opaque occluder, so it culls the shadow only across the outline's
+ * inner rect — the rounded rect inset by its own corner radius, nudged down by the spot light —
+ * and paints the leftover ring *underneath* the card. Every colorGlassCard is #7A…, i.e. 48%
+ * alpha, so that ring shows straight through as a hard-edged dark frame hugging the inside of the
+ * row. The eye reads the un-shadowed middle as a lighter rectangle floating inside the card, which
+ * is exactly the artifact this used to produce at 2dp.
+ *
+ * Glass rows get their depth from the hairline stroke and the top shimmer instead. Only the hero
+ * card is raised, and only because it is filled with an opaque colour behind an opaque backdrop.
+ */
+object CardDepth {
+    const val GLASS_DP    = 0f
+    const val HERO_DP     = 6f
+    const val DRAGGING_DP = 14f
+}
+
+fun MaterialCardView.setCardElevationDp(dp: Float) {
+    cardElevation = dp * resources.displayMetrics.density
 }
 
 interface DragDropAdapter {

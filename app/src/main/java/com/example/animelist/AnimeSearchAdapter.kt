@@ -66,7 +66,7 @@ class AnimeSearchAdapter(
 
         // Episodes + duration
         val epsText = buildString {
-            if (item.episodes != null) append("${item.episodes} ep")
+            if (item.episodes != null) append("${item.episodes} ${if (item.isManga) "rozdz." else "ep"}")
             if (item.durationMin != null) {
                 if (isNotEmpty()) append(" · ")
                 append("${item.durationMin}min")

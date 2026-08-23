@@ -3,41 +3,69 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorBgDeep">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="20dp" android:paddingBottom="110dp">
+    android:background="?attr/colorBgDeep"
+    android:overScrollMode="never"
+    android:scrollbars="none">
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical"
-            android:layout_marginBottom="14dp">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+    <!-- History rows are rebuilt in place when an action is undone, so the
+         list animates rather than jumping. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:animateLayoutChanges="true"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/gutter"
+        android:paddingTop="@dimen/space_6"
+        android:paddingEnd="@dimen/gutter"
+        android:paddingBottom="@dimen/nav_clearance">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_4"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_1"
                 android:layout_weight="1"
                 android:text="@string/label_historia_zmian"
-                android:textColor="#FFFFFF" android:textSize="9sp"
-                android:textStyle="bold" android:letterSpacing="0.22"/>
+                android:textAppearance="@style/TextAppearance.AnimeApp.Section" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnClearHistory"
-                android:layout_width="wrap_content" android:layout_height="34dp"
-                android:text="@string/action_wyczysc" android:textSize="@dimen/text_caption"
-                android:insetTop="0dp" android:insetBottom="0dp"
-                style="@style/Button.AnimeApp.Danger" app:cornerRadius="@dimen/corner_button"/>
+                style="@style/Button.AnimeApp.Danger"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/btn_height_sm"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/action_wyczysc" />
         </LinearLayout>
 
-        <TextView android:id="@+id/tvHistoryEmpty"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
+        <TextView
+            android:id="@+id/tvHistoryEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="@dimen/space_10"
             android:text="@string/msg_brak_historii"
-            android:textColor="@color/text_hint" android:textSize="@dimen/text_body"
-            android:textAlignment="center" android:padding="40dp" android:visibility="gone"/>
+            android:textAlignment="center"
+            android:textAppearance="@style/TextAppearance.AnimeApp.Body"
+            android:textColor="@color/text_hint"
+            android:visibility="gone" />
 
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            app:cardBackgroundColor="?attr/colorBgCard" app:cardCornerRadius="20dp"
-            app:cardElevation="0dp" app:strokeWidth="1dp" app:strokeColor="?attr/colorOutline">
-            <LinearLayout android:id="@+id/llHistoryEntries"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
+        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard.AnimeApp">
+
+            <LinearLayout
+                android:id="@+id/llHistoryEntries"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingStart="16dp" android:paddingEnd="16dp"
-                android:paddingTop="8dp" android:paddingBottom="8dp"/>
+                android:paddingStart="@dimen/space_4"
+                android:paddingTop="@dimen/space_2"
+                android:paddingEnd="@dimen/space_4"
+                android:paddingBottom="@dimen/space_2" />
         </com.google.android.material.card.MaterialCardView>
 
     </LinearLayout>

@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Watchlist rank pill. Tinted with the watchlist teal at low alpha rather than filled with a
+    surface colour — a solid fill reads as a black box on top of the glass card, which is the
+    whole reason the hero and grid badges were dropped.
+-->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="#1E8AB5A2" />
     <stroke android:width="1dp" android:color="#388AB5A2" />

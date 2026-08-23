@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 16% accent. A shape's <solid> can't express alpha inline, so tinted fills
+     are declared as one-item colour state lists and referenced from there. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.16" android:color="?attr/colorPrimary" />
+</selector>

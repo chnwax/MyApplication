@@ -37,6 +37,7 @@ class ThemeSettingsFragment : BaseSettingsFragment() {
 
         val ctx     = requireContext()
         val density = resources.displayMetrics.density
+        val dp6     = (6  * density).toInt()
         val dp8     = (8  * density).toInt()
         val dp10    = (10 * density).toInt()
         val dp12    = (12 * density).toInt()
@@ -53,25 +54,28 @@ class ThemeSettingsFragment : BaseSettingsFragment() {
             ).apply { bottomMargin = dp16 }
         }
 
+        // Five entries share one row, so the two flat lists use their short screen titles.
         val tabs = listOf(
             "Ogólna"    to ListType.GENERAL,
+            "Manga"     to ListType.MANGA,
             "Romans"    to ListType.ROMANCE,
-            "Watchlista" to ListType.WATCHLIST
+            "Watchlist" to ListType.WATCHLIST,
+            "Readlist"  to ListType.READLIST
         )
-        tabs.forEach { (label, tab) ->
+        tabs.forEachIndexed { index, (label, tab) ->
             val isSelected = tab == currentTab
             val tabColor = ThemeManager.primaryColorForTab(ctx, tab)
             val btnTab = com.google.android.material.button.MaterialButton(
                 ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
             ).apply {
                 text = label
-                textSize = 11f
-                letterSpacing = 0.04f
+                textSize = 10f
+                letterSpacing = 0.02f
                 isAllCaps = false
-                setPadding(dp10, 0, dp10, 0)
+                setPadding(dp6, 0, dp6, 0)
                 layoutParams = LinearLayout.LayoutParams(
                     0, (34 * density).toInt(), 1f
-                ).apply { marginEnd = if (tab != ListType.WATCHLIST) dp8 else 0 }
+                ).apply { marginEnd = if (index < tabs.lastIndex) dp6 else 0 }
                 val strokeAlpha = if (isSelected) 200 else 80
                 strokeColor = android.content.res.ColorStateList.valueOf(
                     Color.argb(strokeAlpha, Color.red(tabColor), Color.green(tabColor), Color.blue(tabColor))

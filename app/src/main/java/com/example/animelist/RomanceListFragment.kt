@@ -7,11 +7,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.animelist.databinding.FragmentRomanceListBinding
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -26,13 +23,13 @@ class RomanceListFragment : BaseListFragment() {
     override val listType        = ListType.ROMANCE
     override val isRomance       = true
     override val mainHeaderId    = 2000L
-    override val sectionHeaderId = 2001L
     override val scrollColor: Int
         get() = ThemeManager.primaryColorForTab(requireContext(), ListType.ROMANCE)
 
-    override fun rv()        = binding.rvRomance
-    override fun emptyView() = binding.tvEmpty
-    override fun rootView()  = binding.root
+    override fun rv()          = binding.rvRomance
+    override fun emptyView()   = binding.tvEmpty
+    override fun rootView()    = binding.root
+    override fun ambientView() = binding.ivAmbient
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val tabTheme = ThemeManager.getTabTheme(requireContext(), ListType.ROMANCE)
@@ -60,6 +57,16 @@ class RomanceListFragment : BaseListFragment() {
         }
         val romanceStroke = ColorStateList.valueOf(Color.argb(60,
             Color.red(romanceColor), Color.green(romanceColor), Color.blue(romanceColor)))
+        v.findViewById<MaterialButton>(R.id.btnSearch).apply {
+            iconTint = romanceColorList
+            strokeColor = romanceStroke
+            setOnClickListener { showSearchDialog() }
+        }
+        v.findViewById<MaterialButton>(R.id.btnScroll).apply {
+            iconTint = romanceColorList
+            strokeColor = romanceStroke
+            setOnClickListener { scrollToListEnd() }
+        }
         v.findViewById<MaterialButton>(R.id.btnImport).apply {
             iconTint = romanceColorList
             strokeColor = romanceStroke
@@ -86,31 +93,6 @@ class RomanceListFragment : BaseListFragment() {
         countText?.setTextColor(romanceColor)
         val n = vm.romanceList.value?.size ?: 0
         countText?.text = "$n anime"
-    }
-
-    override fun bindSectionHeader(v: View) {
-        val romanceColor = ThemeManager.primaryColorForTab(requireContext(), ListType.ROMANCE)
-        val romanceColorList = ColorStateList.valueOf(romanceColor)
-        v.findViewById<TextView>(R.id.tvSectionTitle).apply {
-            text = "ROMANS"
-            setTextColor(romanceColor)
-        }
-        v.findViewById<View>(R.id.viewAccent).background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(romanceColor, 0x00000000.toInt())
-        ).apply { cornerRadius = v.resources.displayMetrics.density * 3f }
-        v.findViewById<ImageView>(R.id.btnSearch).apply {
-            imageTintList = romanceColorList
-            setOnClickListener { showSearchDialog() }
-        }
-        v.findViewById<ImageView>(R.id.btnScroll).apply {
-            setImageResource(R.drawable.ic_nav_down)
-            imageTintList = romanceColorList
-            setOnClickListener {
-                val count = vm.romanceList.value?.size ?: 0
-                (rv().layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(count + 1, 0)
-            }
-        }
     }
 
     override fun showSeparatorDialog() {

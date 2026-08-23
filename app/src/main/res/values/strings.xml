@@ -3,19 +3,55 @@
     <string name="app_name">Rankr</string>
     <string name="import_title">Importuj</string>
     <string name="watchlist_title">Watchlist</string>
+    <string name="readlist_title">Readlist</string>
     <string name="general_list">OGÓLNA</string>
     <string name="romance_list">ROMANS</string>
+
+    <!-- List header eyebrows -->
+    <string name="label_ranking">Ranking</string>
+    <string name="label_do_obejrzenia">Do obejrzenia</string>
+    <string name="label_do_przeczytania">Do przeczytania</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_general">Ogólna</string>
+    <string name="nav_romance">Romans</string>
+    <string name="nav_watchlist">Watchlist</string>
     <string name="romance_subtitle">Dusty rose &amp; tender stories</string>
+
+    <!-- AI prompts settings -->
+    <string name="label_wlasne_prompty">Własne prompty AI</string>
+    <string name="msg_prompty_desc">Własne prompty zastępują domyślne instrukcje wysyłane do AI. W treści możesz używać zmiennych:</string>
+    <string name="msg_prompty_vars">{TIER_LISTS} — wkleja dane tier list\n{WATCHLIST} — wkleja watchlistę\n{COUNT} — liczba rekomendacji</string>
+    <string name="msg_prompty_format">Odpowiedź AI MUSI być w formacie JSON:\n[{rank:1,title:…,reason:…}]</string>
+    <string name="action_dodaj_prompt">Dodaj nowy prompt</string>
+
+    <!-- Settings shell -->
+    <string name="label_konfiguracja">Konfiguracja</string>
+
+    <!-- List overflow menu -->
+    <string name="menu_dodaj_separator">Dodaj separator</string>
+    <string name="menu_import">Import</string>
+    <string name="menu_kopiuj_liste">Kopiuj listę</string>
+    <string name="menu_kopiuj_wszystkie">Kopiuj wszystkie listy</string>
+
+    <!-- Row long-press menu -->
+    <string name="menu_zmien_nazwe">Zmień nazwę</string>
+    <string name="menu_usun">Usuń</string>
+    <string name="menu_usun_separator">Usuń separator</string>
 
     <!-- Detail bottom sheet -->
     <string name="label_opis">Opis</string>
     <string name="label_gdzie_ogladac">Gdzie oglądać</string>
     <string name="msg_brak_streaming">Brak informacji o streamingu</string>
 
-    <!-- Empty state messages -->
-    <string name="msg_watchlist_empty">Lista pusta\nDodaj anime do obejrzenia!</string>
-    <string name="msg_tier_empty">Lista pusta\nDodaj anime do listy ogólnej!</string>
-    <string name="msg_romance_empty">Lista pusta\nDodaj anime romantyczne!</string>
+    <!-- Empty state messages. Split into a shared headline plus a per-list
+         prompt so every empty screen reads the same way and only the call to
+         action changes. -->
+    <string name="msg_empty_title">Nic tu jeszcze nie ma</string>
+    <string name="msg_watchlist_empty">Dodaj anime, które chcesz obejrzeć.</string>
+    <string name="msg_readlist_empty">Dodaj mangi, które chcesz przeczytać.</string>
+    <string name="msg_tier_empty">Dodaj pierwsze anime do listy ogólnej.</string>
+    <string name="msg_romance_empty">Dodaj pierwsze anime romantyczne.</string>
 
     <!-- Import dialog -->
     <string name="label_import_section">IMPORT</string>
@@ -38,6 +74,31 @@
     <string name="action_zmien">Zmień</string>
     <string name="label_ile_rekomendacji">Ile rekomendacji?</string>
     <string name="action_zapytaj_ai">Zapytaj AI</string>
+    <string name="hint_gemini_key">AIza…</string>
+    <string name="hint_groq_key">gsk_…</string>
+    <string name="label_klucz_api_groq">Klucz API Groq</string>
+    <string name="msg_groq_info">Groq jest darmowy bez karty. Wejdź na console.groq.com → API Keys. Używany do rekomendacji i tłumaczeń.</string>
+    <string name="action_zapisz_klucze">Zapisz klucze</string>
+
+    <!-- AI screen — modes, provider, source -->
+    <string name="action_tryb_rekomendacje">Rekomendacje</string>
+    <string name="action_tryb_pytanie">Pytanie do AI</string>
+    <string name="label_dostawca_ai">Dostawca AI</string>
+    <string name="action_provider_groq">Groq</string>
+    <string name="action_provider_gemini">Gemini</string>
+    <string name="label_zrodlo_listy">Źródło listy</string>
+    <string name="action_obie">Obie</string>
+    <string name="action_manga">Manga</string>
+    <string name="label_typ_rekomendacji">Co polecać</string>
+    <string name="action_target_anime">Anime</string>
+    <string name="action_target_manga">Mangi</string>
+    <string name="label_uwzglednij_watchliste">Uwzględnij watchlistę</string>
+    <string name="msg_watchlist_mode_hint">Poleca z listy do obejrzenia</string>
+    <string name="label_prompt">Prompt</string>
+    <string name="label_twoje_pytanie">Twoje pytanie</string>
+    <string name="hint_chat_question">np. Jakie anime akcji mają klimat podobny do AoT?</string>
+    <string name="msg_chat_hint">AI zna Twoje tier listy i watchlistę — pytaj o wszystko związane z anime.</string>
+    <string name="label_wyniki">Wyniki</string>
 
     <!-- Add manual dialog -->
     <string name="label_anime_section">ANIME</string>
@@ -53,8 +114,29 @@
     <string name="hint_pozycja_puste">Pozycja (puste = na końcu)</string>
     <string name="label_lista">LISTA</string>
 
+    <!-- Find-on-list dialog -->
+    <string name="label_wyszukiwanie">WYSZUKIWANIE</string>
+    <string name="title_szukaj_na_liscie">Szukaj na liście</string>
+
+    <!-- Delete confirmation dialog -->
+    <string name="label_usuwanie">USUWANIE</string>
+    <string name="title_usunac_z_listy">Usunąć z listy?</string>
+    <string name="msg_usuniecie_cofniesz">Zaraz po usunięciu pojawi się przycisk „Cofnij”.</string>
+    <string name="action_anuluj">Anuluj</string>
+    <string name="label_separator">SEPARATOR</string>
+    <string name="title_usunac_separator">Usunąć separator?</string>
+    <string name="cd_przewin_na_koniec">Przewiń na koniec listy</string>
+
     <!-- Search dialog -->
+    <string name="title_szukaj_anime">Szukaj anime</string>
+    <string name="cd_szukaj">Szukaj</string>
+    <string name="hint_pozycja_hash">#</string>
     <string name="hint_tytul_anime_search">Tytuł anime...</string>
+    <!-- Manga variants, used when the add dialog is opened from the readlist -->
+    <string name="label_dodaj_mange">DODAJ MANGĘ</string>
+    <string name="title_szukaj_mangi">Szukaj mangi</string>
+    <string name="hint_tytul_mangi_search">Tytuł mangi...</string>
+    <string name="cd_dodaj_mange">Dodaj mangę</string>
     <string name="action_szukaj">Szukaj</string>
     <string name="hint_pozycja_np">Pozycja (np. 15)</string>
     <string name="hint_pozycja_helper">Puste = koniec listy</string>
@@ -135,7 +217,10 @@
 
     <!-- List headers -->
     <string name="title_tier_list">Tier List</string>
+    <string name="title_manga_list">Manga</string>
     <string name="title_romans_header">Romans</string>
+    <string name="cd_obroc_liste">Obróć listę</string>
+    <string name="msg_manga_empty">Dodaj pierwszą mangę do tier listy.</string>
     <string name="cd_dodaj_anime">Dodaj anime</string>
     <string name="cd_ustawienia">Ustawienia</string>
     <string name="cd_wiecej_opcji">Więcej opcji</string>

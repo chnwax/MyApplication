@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Input box for bare EditTexts. State order matters: focused wins over
+    hovered so a focused-and-hovered field still shows the accent stroke.
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/transparent" />
+            <stroke android:width="@dimen/stroke_hairline" android:color="@color/stroke_subtle" />
+            <corners android:radius="@dimen/radius_md" />
+        </shape>
+    </item>
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/fill_muted" />
+            <stroke android:width="@dimen/stroke_emphasis" android:color="?attr/colorPrimary" />
+            <corners android:radius="@dimen/radius_md" />
+        </shape>
+    </item>
+    <item android:state_hovered="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/fill_subtle" />
+            <stroke android:width="@dimen/stroke_hairline" android:color="?attr/colorPrimary" />
+            <corners android:radius="@dimen/radius_md" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/fill_subtle" />
+            <stroke android:width="@dimen/stroke_hairline" android:color="?attr/colorGlassStroke" />
+            <corners android:radius="@dimen/radius_md" />
+        </shape>
+    </item>
+</selector>

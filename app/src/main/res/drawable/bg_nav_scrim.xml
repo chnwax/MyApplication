@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fade behind the floating nav pill so list rows dissolve into the background
+     instead of being cut off by a hard edge. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="90"
+        android:startColor="?attr/colorBgDeep"
+        android:centerColor="#66000000"
+        android:endColor="#00000000" />
+</shape>

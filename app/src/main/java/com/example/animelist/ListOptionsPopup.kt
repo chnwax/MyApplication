@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.PopupWindow
 import android.widget.Toast
@@ -57,6 +58,22 @@ object ListOptionsPopup {
 
         val yOffset = (6 * anchor.resources.displayMetrics.density).toInt()
         popup.showAsDropDown(anchor, 0, yOffset, Gravity.END)
+        popup.applyBlurBehind(24)
+    }
+
+    /**
+     * PopupWindow exposes no blur setter, so the radius has to be pushed onto the window's
+     * LayoutParams after it is attached. No-ops where the compositor has blur off
+     * (battery saver, low-end GPU) — the popup then just renders on its own translucency.
+     */
+    private fun PopupWindow.applyBlurBehind(radiusDp: Int) {
+        val root = contentView.rootView
+        val wm = root.context.getSystemService(WindowManager::class.java) ?: return
+        if (!wm.isCrossWindowBlurEnabled) return
+        val lp = root.layoutParams as? WindowManager.LayoutParams ?: return
+        lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        lp.blurBehindRadius = (radiusDp * root.resources.displayMetrics.density).toInt()
+        wm.updateViewLayout(root, lp)
     }
 
     /** Gives a dialog a thin themed border (matching the 3-dot menu card) via its window bg. */

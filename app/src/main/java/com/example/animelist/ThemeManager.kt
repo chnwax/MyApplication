@@ -11,6 +11,8 @@ object ThemeManager {
     private const val KEY_THEME           = "selected_theme"
     private const val KEY_ROMANCE_THEME   = "romance_theme"
     private const val KEY_WATCHLIST_THEME = "watchlist_theme"
+    private const val KEY_MANGA_THEME     = "manga_theme"
+    private const val KEY_READLIST_THEME  = "readlist_theme"
 
     // ── General theme cache ───────────────────────────────────────────────────
     @Volatile private var cachedTheme:          AppTheme? = null
@@ -22,8 +24,12 @@ object ThemeManager {
     // ── Per-tab theme caches ──────────────────────────────────────────────────
     @Volatile private var cachedRomanceTheme:    AppTheme? = null
     @Volatile private var cachedWatchlistTheme:  AppTheme? = null
+    @Volatile private var cachedMangaTheme:      AppTheme? = null
+    @Volatile private var cachedReadlistTheme:   AppTheme? = null
     @Volatile private var cachedRomancePrimary:  Int?      = null
     @Volatile private var cachedWatchlistPrimary:Int?      = null
+    @Volatile private var cachedMangaPrimary:    Int?      = null
+    @Volatile private var cachedReadlistPrimary: Int?      = null
 
     private fun invalidateColorCache() {
         cachedPrimary         = null
@@ -66,6 +72,16 @@ object ThemeManager {
                 .getString(KEY_WATCHLIST_THEME, AppTheme.TEAL_STONE.id)
             AppTheme.fromId(id).also { cachedWatchlistTheme = it }
         }
+        ListType.MANGA -> cachedMangaTheme ?: run {
+            val id = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_MANGA_THEME, AppTheme.TOKYO_NIGHT.id)
+            AppTheme.fromId(id).also { cachedMangaTheme = it }
+        }
+        ListType.READLIST -> cachedReadlistTheme ?: run {
+            val id = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_READLIST_THEME, AppTheme.JADE.id)
+            AppTheme.fromId(id).also { cachedReadlistTheme = it }
+        }
     }
 
     fun setTabTheme(context: Context, tab: ListType, theme: AppTheme) {
@@ -86,6 +102,16 @@ object ThemeManager {
                 cachedWatchlistPrimary = null
                 prefs.edit().putString(KEY_WATCHLIST_THEME, theme.id).apply()
             }
+            ListType.MANGA -> {
+                cachedMangaTheme   = theme
+                cachedMangaPrimary = null
+                prefs.edit().putString(KEY_MANGA_THEME, theme.id).apply()
+            }
+            ListType.READLIST -> {
+                cachedReadlistTheme   = theme
+                cachedReadlistPrimary = null
+                prefs.edit().putString(KEY_READLIST_THEME, theme.id).apply()
+            }
         }
     }
 
@@ -97,6 +123,10 @@ object ThemeManager {
             ?: Color.parseColor(getTabTheme(context, tab).primaryHex).also { cachedRomancePrimary = it }
         ListType.WATCHLIST -> cachedWatchlistPrimary
             ?: Color.parseColor(getTabTheme(context, tab).primaryHex).also { cachedWatchlistPrimary = it }
+        ListType.MANGA -> cachedMangaPrimary
+            ?: Color.parseColor(getTabTheme(context, tab).primaryHex).also { cachedMangaPrimary = it }
+        ListType.READLIST -> cachedReadlistPrimary
+            ?: Color.parseColor(getTabTheme(context, tab).primaryHex).also { cachedReadlistPrimary = it }
     }
 
     // ── Per-tab bgDeep (for status bar) ──────────────────────────────────────

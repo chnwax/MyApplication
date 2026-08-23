@@ -21,3 +21,7 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
+# device screenshots pulled during debugging
+/shot_*.png
+/s[0-9].png
+/.tmp-shots/

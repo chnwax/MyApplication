@@ -35,13 +35,20 @@
         <item name="colorGlassCard">@color/glass_card_bg</item>
         <item name="colorGlassStroke">@color/glass_stroke</item>
         <!-- Typography -->
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:textColorHint">@color/text_hint</item>
         <item name="textAppearanceHeadlineLarge">@style/TextAppearance.AnimeApp.Title</item>
         <item name="textAppearanceLabelSmall">@style/TextAppearance.AnimeApp.Label</item>
         <item name="materialCardViewStyle">@style/CardStyle.AnimeApp</item>
         <item name="bottomSheetDialogTheme">@style/BottomSheetDialogTheme</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.AnimeApp.GlassDialog</item>
         <!-- Dialog button styles applied at theme level — avoids ThemeOverlay isMaterial3Theme issue -->
         <item name="buttonBarPositiveButtonStyle">@style/PositiveButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/NegativeButton</item>
+        <!-- Component defaults. materialButtonStyle is deliberately left alone: overriding it
+             would repaint every un-styled MaterialButton, including toggle-group children. -->
+        <item name="textInputStyle">@style/Input.AnimeApp</item>
     </style>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -424,64 +431,307 @@
     <!--  COMPONENT STYLES                                                  -->
     <!-- ═══════════════════════════════════════════════════════════════════ -->
 
-    <!-- Refined light-weight title -->
-    <style name="TextAppearance.AnimeApp.Title" parent="TextAppearance.Material3.HeadlineLarge">
-        <item name="android:fontFamily">sans-serif-light</item>
-        <item name="android:textSize">30sp</item>
+    <!-- ─── Typography ────────────────────────────────────────────────────
+         Two families. Bricolage Grotesque carries the display roles — names,
+         headers, ranking numerals — and Inter carries everything that is read
+         rather than looked at. Tracking tightens as size grows: display copy
+         needs negative tracking to stop looking airy, small caps labels need
+         positive tracking to stay legible.
+
+         EVERY style below sets BOTH `fontFamily` and `android:fontFamily`,
+         and that is not redundancy. AppCompatTextHelper resolves a text
+         appearance's font by checking the support `fontFamily` attribute
+         FIRST and only falling back to `android:fontFamily` when the support
+         one is absent:
+
+             fontFamilyId = a.hasValue(TextAppearance_fontFamily)
+                 ? TextAppearance_fontFamily
+                 : TextAppearance_android_fontFamily;
+
+         The Material3 typescale ancestors (TextAppearance.M3.Sys.Typescale.*)
+         already set `fontFamily` to @string/m3_ref_typeface_plain_medium.
+         Overriding only the android: attribute therefore left that inherited
+         value standing and every role in this file silently rendered in
+         Roboto — which is exactly why the lists kept reading as "plain".
+
+         `android:textStyle">normal` is deliberate for the same reason: those
+         ancestors also set textStyle="bold", which stacks a synthetic bold on
+         top of an already-bold face and smears the outlines.              -->
+
+    <!-- Display — the one big number/word on a screen -->
+    <style name="TextAppearance.AnimeApp.Display" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="fontFamily">@font/bricolage</item>
+        <item name="android:fontFamily">@font/bricolage</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textFontWeight">700</item>
+        <item name="android:textSize">@dimen/text_display</item>
         <item name="android:letterSpacing">-0.02</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- Title — screen and hero headers -->
+    <style name="TextAppearance.AnimeApp.Title" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="fontFamily">@font/bricolage</item>
+        <item name="android:fontFamily">@font/bricolage</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textFontWeight">700</item>
+        <item name="android:textSize">@dimen/text_header</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- Title small — card titles, dialog titles -->
+    <style name="TextAppearance.AnimeApp.TitleSmall" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">@font/bricolage</item>
+        <item name="android:fontFamily">@font/bricolage</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textFontWeight">700</item>
+        <item name="android:textSize">@dimen/text_title_sm</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- Body — default reading text -->
+    <style name="TextAppearance.AnimeApp.Body" parent="TextAppearance.Material3.BodyMedium">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textFontWeight">400</item>
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:letterSpacing">-0.005</item>
+        <item name="android:lineSpacingMultiplier">1.35</item>
         <item name="android:textColor">@color/text_primary</item>
     </style>
 
-    <!-- Refined small caps label -->
-    <style name="TextAppearance.AnimeApp.Label" parent="TextAppearance.Material3.LabelSmall">
-        <item name="android:textSize">10sp</item>
-        <item name="android:letterSpacing">0.16</item>
-        <item name="android:textStyle">bold</item>
+    <!-- Body strong — emphasised body copy -->
+    <style name="TextAppearance.AnimeApp.BodyStrong" parent="TextAppearance.AnimeApp.Body">
+        <item name="android:textFontWeight">600</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+    </style>
+
+    <!--
+        Row title — anime names in the lists. Carries the display face: a tier list is a ranking of
+        names, so the names are the content, not metadata around it.
+
+        Sized above the 17sp body-large step on purpose. Bricolage's wide apertures and irregular
+        rhythm only register above ~18sp; below that it collapses into "some bold sans" and the row
+        reads as plain text. text_row_title also closes the gap to the hero cards, so rows 4+ stop
+        looking like an afterthought next to the top three.
+    -->
+    <style name="TextAppearance.AnimeApp.RowTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">@font/bricolage</item>
+        <item name="android:fontFamily">@font/bricolage</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textFontWeight">700</item>
+        <item name="android:textSize">@dimen/text_row_title</item>
+        <item name="android:letterSpacing">-0.026</item>
+        <item name="android:lineSpacingMultiplier">1.08</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!--
+        Rank — the ranking numeral in a list row.
+
+        A tier list is a chart, and charts set their positions as display type, not as caption-sized
+        metadata parked in a corner. This is the same face as the name it ranks, tabular so the
+        column never jitters between 9 and 10, and tracked tight because Bricolage's default digit
+        spacing is generous at this size. The colour is not set here on purpose: AnimeAdapter paints
+        it per rank (gold, accent, then fading) and WatchlistAdapter paints it flat inside a pill.
+    -->
+    <style name="TextAppearance.AnimeApp.Rank" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">@font/bricolage</item>
+        <item name="android:fontFamily">@font/bricolage</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textFontWeight">700</item>
+        <item name="android:textSize">@dimen/text_rank</item>
+        <item name="android:letterSpacing">-0.03</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!--
+        Hero title — the name on the top card of a tier list.
+
+        All-caps and centred over the artwork, which is how this card read before the redesign and
+        the reason it worked: the card is a poster, not a row, and a poster sets its title as a
+        billing block. Tracking goes POSITIVE here, unlike every other display role in this file —
+        caps have no ascenders or descenders to interlock, so the tight tracking that flatters
+        mixed case closes caps into a solid bar.
+
+        Both `textAllCaps` and `android:textAllCaps` are set for the same reason both font
+        attributes are: AppCompat reads the support attribute out of a text appearance and the
+        platform reads the android: one.
+    -->
+    <style name="TextAppearance.AnimeApp.HeroTitle" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="fontFamily">@font/bricolage</item>
+        <item name="android:fontFamily">@font/bricolage</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textFontWeight">700</item>
+        <item name="android:textSize">@dimen/text_header</item>
+        <item name="android:letterSpacing">0.012</item>
+        <item name="android:lineSpacingMultiplier">0.98</item>
+        <item name="textAllCaps">true</item>
         <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:includeFontPadding">false</item>
     </style>
 
-    <!-- Glass card style — generous radius, translucent surface, hairline stroke -->
-    <style name="CardStyle.AnimeApp" parent="Widget.Material3.CardView.Elevated">
-        <item name="cardCornerRadius">18dp</item>
-        <item name="cardElevation">0dp</item>
-        <item name="cardBackgroundColor">?attr/colorGlassCard</item>
-        <item name="strokeWidth">1dp</item>
-        <item name="strokeColor">?attr/colorGlassStroke</item>
+    <!-- Caption — secondary metadata under a title -->
+    <style name="TextAppearance.AnimeApp.Caption" parent="TextAppearance.Material3.BodySmall">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textFontWeight">400</item>
+        <item name="android:textSize">@dimen/text_caption</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/text_secondary</item>
     </style>
 
-    <!-- Solid card — settings cards, dialog inner cards -->
-    <style name="CardStyle.AnimeApp.Solid">
-        <item name="cardCornerRadius">18dp</item>
-        <item name="cardElevation">0dp</item>
-        <item name="cardBackgroundColor">?attr/colorBgCard</item>
-        <item name="strokeWidth">1dp</item>
-        <item name="strokeColor">?attr/colorGlassStroke</item>
+    <!-- Label — buttons, chips, badges. Not all-caps: sentence case reads faster. -->
+    <style name="TextAppearance.AnimeApp.Label" parent="TextAppearance.Material3.LabelMedium">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textSize">@dimen/text_body_sm</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/text_primary</item>
     </style>
 
-    <!-- Eyebrow label — small caps + tracking -->
+    <!-- Eyebrow — the only all-caps role left. 11sp floor + wide tracking. -->
     <style name="TextAppearance.AnimeApp.Eyebrow" parent="TextAppearance.Material3.LabelSmall">
-        <item name="android:textSize">10sp</item>
-        <item name="android:letterSpacing">0.22</item>
-        <item name="android:textStyle">bold</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textSize">@dimen/text_label</item>
+        <item name="android:letterSpacing">0.14</item>
         <item name="android:textAllCaps">true</item>
         <item name="android:textColor">?attr/colorPrimary</item>
     </style>
 
-    <!-- Display title — large thin -->
-    <style name="TextAppearance.AnimeApp.Display" parent="TextAppearance.Material3.HeadlineLarge">
-        <item name="android:fontFamily">sans-serif-light</item>
-        <item name="android:textSize">36sp</item>
-        <item name="android:letterSpacing">-0.02</item>
-        <item name="android:textColor">@color/text_primary</item>
+    <!-- Section — group header inside a scroll, muted rather than accented -->
+    <style name="TextAppearance.AnimeApp.Section" parent="TextAppearance.AnimeApp.Eyebrow">
+        <item name="android:textColor">@color/text_tertiary</item>
     </style>
 
-    <!-- Section title — cards, settings sub-headers -->
-    <style name="TextAppearance.AnimeApp.Section" parent="TextAppearance.Material3.LabelMedium">
-        <item name="android:textSize">11sp</item>
-        <item name="android:letterSpacing">0.18</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textAllCaps">true</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+    <!-- Numeric — counts and scores. Tabular so columns don't jitter. -->
+    <style name="TextAppearance.AnimeApp.Numeric" parent="TextAppearance.Material3.LabelMedium">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textSize">@dimen/text_caption</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- ─── Surfaces ─────────────────────────────────────────────────────── -->
+
+    <!-- Glass card — translucent, hairline stroke, no elevation shadow -->
+    <style name="CardStyle.AnimeApp" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardCornerRadius">@dimen/radius_lg</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardBackgroundColor">?attr/colorGlassCard</item>
+        <item name="strokeWidth">@dimen/stroke_hairline</item>
+        <item name="strokeColor">?attr/colorGlassStroke</item>
+        <item name="rippleColor">@color/state_pressed</item>
+    </style>
+
+    <!-- Solid card — settings cards, dialog inner cards -->
+    <style name="CardStyle.AnimeApp.Solid">
+        <item name="cardBackgroundColor">?attr/colorBgCard</item>
+    </style>
+
+    <!-- Elevated card — one step above a solid card in the same stack -->
+    <style name="CardStyle.AnimeApp.Elevated">
+        <item name="cardBackgroundColor">?attr/colorBgCardElevated</item>
+    </style>
+
+    <!-- Inset card — nested inside another card; smaller radius so corners nest -->
+    <style name="CardStyle.AnimeApp.Inset">
+        <item name="cardCornerRadius">@dimen/radius_md</item>
+        <item name="cardBackgroundColor">@color/fill_subtle</item>
+    </style>
+
+    <!-- Settings page primitives. They carry their own layout params so every
+         sub-screen inherits identical rhythm without repeating six attributes. -->
+    <style name="SettingsCard.AnimeApp" parent="CardStyle.AnimeApp.Solid">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">@dimen/space_6</item>
+        <item name="cardCornerRadius">@dimen/radius_xl</item>
+    </style>
+
+    <style name="SettingsSectionLabel.AnimeApp" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">@dimen/space_1</item>
+        <item name="android:layout_marginBottom">@dimen/space_3</item>
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Section</item>
+    </style>
+
+    <!-- Dialog page primitives. Every dialog opens with the same badge +
+         eyebrow + title triplet; keeping it here stops the three pieces from
+         drifting apart as individual dialogs get edited. -->
+    <style name="DialogRoot.AnimeApp" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">@dimen/space_6</item>
+        <item name="android:paddingTop">@dimen/space_6</item>
+        <item name="android:paddingEnd">@dimen/space_6</item>
+        <item name="android:paddingBottom">@dimen/space_2</item>
+    </style>
+
+    <style name="DialogBadge.AnimeApp" parent="Widget.Material3.CardView.Filled">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:layout_marginEnd">@dimen/space_3</item>
+        <item name="cardCornerRadius">@dimen/radius_md</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardBackgroundColor">@color/accent_a16</item>
+        <item name="strokeWidth">0dp</item>
+    </style>
+
+    <!-- Destructive variant — the badge is the only thing that turns red, so the dialog reads as
+         "this one is different" without shouting in three places at once. -->
+    <style name="DialogBadge.AnimeApp.Danger">
+        <item name="cardBackgroundColor">@color/col_delete_bg</item>
+    </style>
+
+    <style name="DialogTitle.AnimeApp" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/space_1</item>
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.TitleSmall</item>
+    </style>
+
+    <!-- Field group label inside a dialog — same role as the settings section
+         label but without the full-bleed width, so it hugs its group. -->
+    <style name="DialogFieldLabel.AnimeApp" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/space_5</item>
+        <item name="android:layout_marginBottom">@dimen/space_3</item>
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Section</item>
+    </style>
+
+    <!-- Radio / checkbox — the platform defaults are 1sp off the type scale
+         and tint from colorSecondary, which breaks on the warm themes. -->
+    <style name="Choice.AnimeApp" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">@dimen/touch_target</item>
+        <item name="android:paddingStart">@dimen/space_2</item>
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Body</item>
+        <item name="android:buttonTint">@color/sl_choice_tint</item>
     </style>
 
     <!-- Dialog — isMaterial3Theme required so ThemeEnforcement.checkCompatibleTheme passes in Material 1.12+ -->
@@ -489,102 +739,307 @@
         <item name="isMaterial3Theme">true</item>
         <item name="colorSurface">@color/bg_surface</item>
         <item name="colorOnSurface">@color/text_primary</item>
-        <item name="colorPrimary">?attr/colorPrimary</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="buttonBarPositiveButtonStyle">@style/PositiveButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/NegativeButton</item>
     </style>
 
+    <!--
+        Glass dialog. windowBlurBehindEnabled needs API 31 (minSdk) and is additionally
+        gated at runtime by WindowManager.isCrossWindowBlurEnabled() — on devices or power
+        modes where blur is off the window silently falls back to the dim below.
+    -->
+    <style name="ThemeOverlay.AnimeApp.GlassDialog" parent="DialogTheme">
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">48dp</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+        <!-- MaterialAlertDialogBuilder fills its surface from colorSurface; the elevation
+             overlay would composite that back toward opaque and kill the transparency. -->
+        <item name="colorSurface">?attr/colorGlassCard</item>
+        <item name="elevationOverlayEnabled">false</item>
+    </style>
+
     <style name="PositiveButton" parent="Widget.Material3.Button.TextButton.Dialog">
         <item name="android:textColor">?attr/colorPrimary</item>
-        <item name="android:letterSpacing">0.04</item>
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Label</item>
     </style>
 
     <style name="NegativeButton" parent="Widget.Material3.Button.TextButton.Dialog">
         <item name="android:textColor">@color/text_secondary</item>
-        <item name="android:letterSpacing">0.04</item>
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Label</item>
     </style>
 
-    <!-- Primary button — warm solid, gentle contrast, generous padding -->
-    <style name="Button.AnimeApp.Primary" parent="Widget.Material3.Button">
-        <item name="backgroundTint">?attr/colorPrimary</item>
-        <item name="android:textColor">@color/bg_deep</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:letterSpacing">0.04</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="cornerRadius">22dp</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">20dp</item>
+    <!-- ─── Buttons ───────────────────────────────────────────────────────
+         Four intents (primary / ghost / danger / success) sharing one shape,
+         one type role and one set of state colours. Radius is 14dp, not a
+         pill: pills read as chips and stop the button from feeling load-
+         bearing next to 18dp cards.                                        -->
+
+    <style name="Button.AnimeApp" parent="Widget.Material3.Button">
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Label</item>
+        <item name="android:minHeight">@dimen/btn_height_sm</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="cornerRadius">@dimen/radius_md</item>
+        <item name="android:paddingStart">@dimen/space_4</item>
+        <item name="android:paddingEnd">@dimen/space_4</item>
+        <item name="iconSize">@dimen/icon_sm</item>
+        <item name="iconPadding">@dimen/space_2</item>
+        <item name="iconGravity">textStart</item>
         <item name="android:stateListAnimator">@null</item>
+        <item name="elevation">0dp</item>
     </style>
 
-    <!-- Ghost button — minimal, muted -->
+    <!-- Primary — solid accent. Ink is colorBgDeep so it tracks every theme. -->
+    <style name="Button.AnimeApp.Primary">
+        <item name="backgroundTint">@color/sl_btn_filled_bg</item>
+        <item name="android:textColor">@color/sl_btn_filled_text</item>
+        <item name="iconTint">@color/sl_btn_filled_text</item>
+        <item name="rippleColor">@color/ripple_on_accent</item>
+    </style>
+
+    <!-- Ghost — hairline outline over a barely-there fill -->
     <style name="Button.AnimeApp.Ghost" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="strokeColor">?attr/colorGlassStroke</item>
-        <item name="strokeWidth">1dp</item>
-        <item name="android:textColor">@color/text_secondary</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:letterSpacing">0.04</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="cornerRadius">22dp</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
-        <item name="android:backgroundTint">#08E3DAD0</item>
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Label</item>
+        <item name="android:minHeight">@dimen/btn_height_sm</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="cornerRadius">@dimen/radius_md</item>
+        <item name="android:paddingStart">@dimen/space_4</item>
+        <item name="android:paddingEnd">@dimen/space_4</item>
+        <item name="iconSize">@dimen/icon_sm</item>
+        <item name="iconPadding">@dimen/space_2</item>
+        <item name="iconGravity">textStart</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="strokeColor">@color/sl_btn_ghost_stroke</item>
+        <item name="strokeWidth">@dimen/stroke_hairline</item>
+        <item name="android:textColor">@color/sl_btn_ghost_text</item>
+        <item name="iconTint">@color/sl_btn_ghost_text</item>
+        <item name="backgroundTint">@color/sl_btn_ghost_bg</item>
+        <item name="rippleColor">@color/state_pressed</item>
+    </style>
+
+    <!-- Tonal — accent-tinted fill, accent ink. Secondary emphasis. -->
+    <style name="Button.AnimeApp.Tonal" parent="Button.AnimeApp.Ghost">
+        <item name="strokeWidth">0dp</item>
+        <item name="backgroundTint">@color/sl_btn_tonal_bg</item>
+        <item name="android:textColor">@color/sl_btn_tonal_text</item>
+        <item name="iconTint">@color/sl_btn_tonal_text</item>
+    </style>
+
+    <style name="Button.AnimeApp.Danger" parent="Button.AnimeApp.Ghost">
+        <item name="strokeColor">@color/sl_btn_danger_stroke</item>
+        <item name="android:textColor">@color/sl_btn_danger_text</item>
+        <item name="iconTint">@color/sl_btn_danger_text</item>
+        <item name="backgroundTint">@color/sl_btn_danger_bg</item>
+    </style>
+
+    <style name="Button.AnimeApp.Success" parent="Button.AnimeApp.Ghost">
+        <item name="strokeColor">@color/sl_btn_success_stroke</item>
+        <item name="android:textColor">@color/sl_btn_success_text</item>
+        <item name="iconTint">@color/sl_btn_success_text</item>
+        <item name="backgroundTint">@color/sl_btn_success_bg</item>
+    </style>
+
+    <!-- Text button — lowest emphasis, no box at all -->
+    <style name="Button.AnimeApp.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Label</item>
+        <item name="android:textColor">@color/sl_btn_ghost_text</item>
+        <item name="iconTint">@color/sl_btn_ghost_text</item>
+        <item name="android:minHeight">@dimen/btn_height_sm</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="cornerRadius">@dimen/radius_md</item>
+        <item name="iconSize">@dimen/icon_sm</item>
+        <item name="iconPadding">@dimen/space_2</item>
         <item name="android:stateListAnimator">@null</item>
     </style>
 
-    <!-- Danger button -->
-    <style name="Button.AnimeApp.Danger" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="strokeColor">#30B37474</item>
-        <item name="strokeWidth">1dp</item>
-        <item name="android:textColor">@color/col_delete</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:letterSpacing">0.04</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="cornerRadius">22dp</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
-        <item name="android:backgroundTint">#14B37474</item>
+    <!-- Icon button — square-ish, icon only, no text metrics stealing height -->
+    <style name="Button.AnimeApp.Icon" parent="Widget.Material3.Button.IconButton">
+        <item name="android:layout_width">@dimen/btn_icon</item>
+        <item name="android:layout_height">@dimen/btn_icon</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="iconSize">@dimen/icon_md</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconTint">@color/sl_icon_muted</item>
+        <item name="cornerRadius">@dimen/radius_md</item>
+        <item name="backgroundTint">@color/sl_icon_btn_bg</item>
+        <item name="rippleColor">@color/state_pressed</item>
         <item name="android:stateListAnimator">@null</item>
+        <item name="elevation">0dp</item>
     </style>
 
-    <!-- Success button -->
-    <style name="Button.AnimeApp.Success" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="strokeColor">#308AB5A2</item>
-        <item name="strokeWidth">1dp</item>
-        <item name="android:textColor">@color/col_sec</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:letterSpacing">0.04</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="cornerRadius">22dp</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
-        <item name="android:backgroundTint">#108AB5A2</item>
-        <item name="android:stateListAnimator">@null</item>
+    <!-- Icon button, small — inside rows and headers where 40dp is too heavy -->
+    <style name="Button.AnimeApp.Icon.Small">
+        <item name="android:layout_width">@dimen/btn_icon_sm</item>
+        <item name="android:layout_height">@dimen/btn_icon_sm</item>
+        <item name="iconSize">@dimen/icon_sm</item>
+        <item name="cornerRadius">@dimen/radius_sm</item>
     </style>
 
-    <!-- Bottom Sheet -->
+    <!-- Icon button, accent — the one call-to-action icon in a header -->
+    <style name="Button.AnimeApp.Icon.Accent">
+        <item name="backgroundTint">@color/sl_btn_filled_bg</item>
+        <item name="iconTint">@color/sl_btn_filled_text</item>
+        <item name="rippleColor">@color/ripple_on_accent</item>
+    </style>
+
+    <!-- ─── Segmented control ─────────────────────────────────────────────
+         MaterialButtonToggleGroup gets a track background; children are
+         checkable text buttons whose fill/ink swap on the checked state.   -->
+
+    <style name="Segmented.AnimeApp.Group" parent="Widget.Material3.MaterialButtonToggleGroup">
+        <item name="android:background">@drawable/bg_segment_track</item>
+        <item name="android:padding">@dimen/space_1</item>
+        <item name="singleSelection">true</item>
+        <item name="selectionRequired">true</item>
+    </style>
+
+    <style name="Segmented.AnimeApp.Button" parent="Widget.Material3.Button.TextButton">
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Label</item>
+        <item name="android:textColor">@color/sl_segment_text</item>
+        <item name="iconTint">@color/sl_segment_text</item>
+        <item name="backgroundTint">@color/sl_segment_bg</item>
+        <item name="android:minHeight">@dimen/btn_height_sm</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">@dimen/space_3</item>
+        <item name="android:paddingEnd">@dimen/space_3</item>
+        <item name="cornerRadius">@dimen/radius_sm</item>
+        <item name="iconSize">@dimen/icon_sm</item>
+        <item name="iconPadding">@dimen/space_2</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="rippleColor">@color/state_pressed</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="elevation">0dp</item>
+    </style>
+
+    <!-- ─── Inputs ────────────────────────────────────────────────────────
+         Outlined box, hairline stroke that goes accent on focus. Hint text
+         uses text_hint, which the token pass lifted out of failing contrast. -->
+
+    <style name="Input.AnimeApp" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxStrokeColor">@color/sl_input_stroke</item>
+        <item name="boxStrokeWidth">@dimen/stroke_hairline</item>
+        <item name="boxStrokeWidthFocused">@dimen/stroke_emphasis</item>
+        <item name="boxBackgroundColor">@color/fill_subtle</item>
+        <item name="boxCornerRadiusTopStart">@dimen/radius_md</item>
+        <item name="boxCornerRadiusTopEnd">@dimen/radius_md</item>
+        <item name="boxCornerRadiusBottomStart">@dimen/radius_md</item>
+        <item name="boxCornerRadiusBottomEnd">@dimen/radius_md</item>
+        <item name="hintTextColor">?attr/colorPrimary</item>
+        <item name="android:textColorHint">@color/text_hint</item>
+        <item name="materialThemeOverlay">@style/ThemeOverlay.AnimeApp.Input</item>
+        <item name="errorTextColor">?attr/colorError</item>
+        <item name="boxStrokeErrorColor">?attr/colorError</item>
+        <item name="hintTextAppearance">@style/TextAppearance.AnimeApp.Caption</item>
+        <item name="errorTextAppearance">@style/TextAppearance.AnimeApp.Caption</item>
+        <item name="helperTextTextAppearance">@style/TextAppearance.AnimeApp.Caption</item>
+    </style>
+
+    <style name="ThemeOverlay.AnimeApp.Input" parent="">
+        <item name="editTextStyle">@style/Input.AnimeApp.EditText</item>
+    </style>
+
+    <style name="Input.AnimeApp.EditText" parent="Widget.Material3.TextInputEditText.OutlinedBox">
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Body</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textColorHint">@color/text_hint</item>
+        <item name="android:paddingTop">@dimen/space_4</item>
+        <item name="android:paddingBottom">@dimen/space_4</item>
+    </style>
+
+    <!-- Bare EditText — for the many layouts that use a raw EditText, not a
+         TextInputLayout. Same box, same states, drawn by bg_field. -->
+    <style name="EditText.AnimeApp" parent="Widget.AppCompat.EditText">
+        <item name="android:background">@drawable/bg_field</item>
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Body</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textColorHint">@color/text_hint</item>
+        <item name="android:textCursorDrawable">@drawable/cursor_accent</item>
+        <item name="android:paddingStart">@dimen/space_4</item>
+        <item name="android:paddingEnd">@dimen/space_4</item>
+        <item name="android:paddingTop">@dimen/space_3</item>
+        <item name="android:paddingBottom">@dimen/space_3</item>
+        <item name="android:minHeight">@dimen/btn_height</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+
+    <!-- ─── Switch / chips / progress ─────────────────────────────────────  -->
+
+    <style name="Switch.AnimeApp" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="thumbTint">@color/sl_switch_thumb</item>
+        <item name="trackTint">@color/sl_switch_track</item>
+        <item name="trackDecorationTint">@color/sl_switch_track_stroke</item>
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Body</item>
+    </style>
+
+    <style name="Chip.AnimeApp" parent="Widget.Material3.Chip.Assist">
+        <item name="android:textAppearance">@style/TextAppearance.AnimeApp.Label</item>
+        <item name="chipBackgroundColor">@color/sl_chip_bg</item>
+        <item name="chipStrokeColor">@color/sl_input_stroke</item>
+        <item name="chipStrokeWidth">@dimen/stroke_hairline</item>
+        <item name="chipCornerRadius">@dimen/radius_sm</item>
+        <item name="android:textColor">@color/sl_btn_ghost_text</item>
+        <item name="chipMinHeight">32dp</item>
+        <item name="chipIconSize">@dimen/icon_sm</item>
+        <item name="rippleColor">@color/state_pressed</item>
+    </style>
+
+    <style name="Progress.AnimeApp" parent="Widget.Material3.LinearProgressIndicator">
+        <item name="indicatorColor">?attr/colorPrimary</item>
+        <item name="trackColor">@color/fill_muted</item>
+        <item name="trackThickness">4dp</item>
+        <item name="trackCornerRadius">2dp</item>
+    </style>
+
+    <style name="Progress.AnimeApp.Circular" parent="Widget.Material3.CircularProgressIndicator">
+        <item name="indicatorColor">?attr/colorPrimary</item>
+        <item name="trackColor">@color/fill_muted</item>
+        <item name="trackThickness">3dp</item>
+        <item name="indicatorSize">32dp</item>
+    </style>
+
+    <!-- ─── Bottom sheet ─────────────────────────────────────────────────── -->
+
     <style name="BottomSheetDialogTheme" parent="Theme.Material3.Dark.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/BottomSheetStyle</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:backgroundDimAmount">0.5</item>
+        <item name="android:windowIsFloating">false</item>
     </style>
 
     <style name="BottomSheetStyle" parent="Widget.Material3.BottomSheet">
         <item name="shapeAppearance">@style/ShapeAppearance.AnimeApp.BottomSheet</item>
-        <item name="backgroundTint">?attr/colorBgDeep</item>
+        <item name="backgroundTint">?attr/colorBgSurface</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <style name="ShapeAppearance.AnimeApp.BottomSheet" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerSizeTopLeft">@dimen/radius_2xl</item>
+        <item name="cornerSizeTopRight">@dimen/radius_2xl</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
     </style>
 
     <!-- Anchored popup menu animation — scale + fade from top-right -->
     <style name="PopupMenuAnim">
         <item name="android:windowEnterAnimation">@anim/popup_menu_enter</item>
         <item name="android:windowExitAnimation">@anim/popup_menu_exit</item>
-    </style>
-
-    <style name="ShapeAppearance.AnimeApp.BottomSheet" parent="ShapeAppearance.Material3.LargeComponent">
-        <item name="cornerSizeTopLeft">28dp</item>
-        <item name="cornerSizeTopRight">28dp</item>
-        <item name="cornerSizeBottomLeft">0dp</item>
-        <item name="cornerSizeBottomRight">0dp</item>
     </style>
 
 </resources>

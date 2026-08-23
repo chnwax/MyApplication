@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Neutral chip behind a coloured icon. Deliberately not accent-tinted: the
+     icon itself carries the colour and is tinted per-row from Kotlin. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/fill_subtle" />
+    <stroke
+        android:width="@dimen/stroke_hairline"
+        android:color="?attr/colorGlassStroke" />
+    <corners android:radius="@dimen/radius_sm" />
+</shape>

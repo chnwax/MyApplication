@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Neutral badge: positions, episode counts, anything that shouldn't compete
+     with the accent pill for attention. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/fill_muted" />
+    <stroke
+        android:width="@dimen/stroke_hairline"
+        android:color="?attr/colorGlassStroke" />
+    <corners android:radius="@dimen/radius_pill" />
+</shape>

@@ -1,37 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:paddingStart="24dp"
-    android:paddingEnd="24dp"
     android:paddingTop="24dp"
+    android:paddingEnd="24dp"
     android:paddingBottom="6dp">
 
     <!-- Header: accent badge + eyebrow/title -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="46dp"
             android:layout_height="46dp"
+            app:cardBackgroundColor="?attr/colorPrimaryContainer"
             app:cardCornerRadius="14dp"
             app:cardElevation="0dp"
-            app:cardBackgroundColor="?attr/colorPrimaryContainer"
             app:strokeWidth="0dp">
 
             <ImageView
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:layout_gravity="center"
+                android:importantForAccessibility="no"
                 android:src="@drawable/ic_add_24"
-                app:tint="?attr/colorPrimary"
-                android:contentDescription="@null" />
+                app:tint="?attr/colorPrimary" />
         </com.google.android.material.card.MaterialCardView>
 
         <LinearLayout
@@ -41,22 +40,23 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/tvSearchEyebrow"
+                style="@style/TextAppearance.AnimeApp.Eyebrow"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="DODAJ ANIME"
-                android:textColor="?attr/colorPrimary"
-                style="@style/TextAppearance.AnimeApp.Eyebrow" />
+                android:text="@string/label_dodaj_anime"
+                android:textColor="?attr/colorPrimary" />
 
             <TextView
                 android:id="@+id/tvSearchTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Szukaj anime"
-                android:textSize="21sp"
                 android:fontFamily="sans-serif-light"
                 android:letterSpacing="-0.01"
-                android:textColor="@color/text_primary" />
+                android:text="@string/title_szukaj_anime"
+                android:textColor="@color/text_primary"
+                android:textSize="21sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -65,72 +65,72 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="18dp"
+        app:cardBackgroundColor="?attr/colorBgCardElevated"
         app:cardCornerRadius="28dp"
         app:cardElevation="6dp"
-        app:cardBackgroundColor="?attr/colorBgCardElevated"
-        app:strokeWidth="1dp"
-        app:strokeColor="?attr/colorPrimary">
+        app:strokeColor="?attr/colorPrimary"
+        app:strokeWidth="1dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingStart="7dp"
-            android:paddingEnd="7dp"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp">
+            android:orientation="horizontal"
+            android:padding="7dp">
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardPosition"
                 android:layout_width="46dp"
                 android:layout_height="46dp"
+                app:cardBackgroundColor="?attr/colorBgCard"
                 app:cardCornerRadius="20dp"
                 app:cardElevation="0dp"
-                app:cardBackgroundColor="?attr/colorBgCard"
                 app:strokeWidth="0dp">
 
                 <EditText
                     android:id="@+id/etPosition"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:autofillHints="none"
                     android:background="@null"
                     android:gravity="center"
-                    android:hint="#"
+                    android:hint="@string/hint_pozycja_hash"
                     android:inputType="numberSigned"
                     android:singleLine="true"
-                    android:textSize="15sp"
                     android:textColor="@color/text_primary"
-                    android:textColorHint="@color/text_hint" />
+                    android:textColorHint="@color/text_hint"
+                    android:textSize="15sp" />
             </com.google.android.material.card.MaterialCardView>
 
             <EditText
                 android:id="@+id/etSearch"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:layout_marginStart="12dp"
                 android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:autofillHints="none"
                 android:background="@null"
-                android:hint="Tytuł anime..."
-                android:inputType="text"
+                android:hint="@string/hint_tytul_anime_search"
                 android:imeOptions="actionSearch"
+                android:inputType="text"
                 android:singleLine="true"
-                android:textSize="15sp"
                 android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_hint" />
+                android:textColorHint="@color/text_hint"
+                android:textSize="15sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSearch"
                 style="@style/Widget.Material3.Button.IconButton.Filled"
                 android:layout_width="46dp"
                 android:layout_height="46dp"
-                app:icon="@drawable/ic_search_24"
-                app:iconSize="20dp"
-                app:iconTint="@color/bg_deep"
+                android:contentDescription="@string/cd_szukaj"
                 app:backgroundTint="?attr/colorPrimary"
                 app:cornerRadius="23dp"
-                app:elevation="0dp" />
+                app:elevation="0dp"
+                app:icon="@drawable/ic_search_24"
+                app:iconSize="20dp"
+                app:iconTint="@color/bg_deep" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -140,10 +140,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:textSize="@dimen/text_caption"
-        android:textColor="@color/text_secondary"
         android:paddingStart="6dp"
         android:paddingEnd="6dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="@dimen/text_caption"
         android:visibility="gone" />
 
     <!-- Results -->
@@ -152,5 +152,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:clipToPadding="false" />
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:scrollbars="none" />
 </LinearLayout>

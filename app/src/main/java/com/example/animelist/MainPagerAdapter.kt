@@ -9,9 +9,9 @@ class MainPagerAdapter(activity: FragmentActivity) : FragmentStateAdapter(activi
     override fun getItemCount(): Int = 3
 
     override fun createFragment(position: Int): Fragment = when (position) {
-        0 -> TierListFragment()
+        0 -> TierFlipFragment()
         1 -> RomanceListFragment()
-        2 -> WatchlistFragment()
+        2 -> WatchFlipFragment()
         else -> throw IllegalArgumentException("Invalid page: $position")
     }
 }

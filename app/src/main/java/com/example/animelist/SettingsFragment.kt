@@ -137,14 +137,10 @@ class SettingsFragment : BaseSettingsFragment() {
     private fun setupNav() {
         val inflater = layoutInflater
         val density  = resources.displayMetrics.density
-        val iconColors = listOf(
-            android.graphics.Color.parseColor("#c9a86c"),
-            android.graphics.Color.parseColor("#88A8C8"),
-            android.graphics.Color.parseColor("#AA9CBB"),
-            android.graphics.Color.parseColor("#8AB5A2"),
-            android.graphics.Color.parseColor("#7dd4de"),
-            android.graphics.Color.parseColor("#C8A040"),
-            android.graphics.Color.parseColor("#9C88C4"),
+        // Divider is inset past the icon chip so the rule starts at the label,
+        // which is what makes a settings list read as grouped rather than striped.
+        val dividerColor = androidx.core.content.ContextCompat.getColor(
+            requireContext(), R.color.stroke_subtle
         )
         navEntries.forEachIndexed { idx, entry ->
             if (idx > 0) {
@@ -152,15 +148,15 @@ class SettingsFragment : BaseSettingsFragment() {
                     layoutParams = android.widget.LinearLayout.LayoutParams(
                         android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                         (1 * density).toInt()
-                    ).also { it.marginStart = (54 * density).toInt() }
-                    setBackgroundColor(0x18FFFFFF)
+                    ).also { it.marginStart = (68 * density).toInt() }
+                    setBackgroundColor(dividerColor)
                 }
                 binding.settingsNavList.addView(divider)
             }
             val v = inflater.inflate(R.layout.item_settings_nav, binding.settingsNavList, false)
-            val icon = v.findViewById<ImageView>(R.id.navIcon)
-            icon.setImageResource(entry.iconRes)
-            icon.imageTintList = android.content.res.ColorStateList.valueOf(iconColors[idx])
+            // Tint stays on the layout's ?attr/colorPrimary so every row matches
+            // the active theme instead of a fixed per-row hue.
+            v.findViewById<ImageView>(R.id.navIcon).setImageResource(entry.iconRes)
             v.findViewById<TextView>(R.id.navLabel).text = entry.label
             v.setOnClickListener { showContent(entry.tab) }
             binding.settingsNavList.addView(v)
