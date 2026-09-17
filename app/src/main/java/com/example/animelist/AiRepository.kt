@@ -12,6 +12,14 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class AiRecommendation(
+    val title: String,
+    val reason: String,
+    /** Manga-only metadata supplied by the recommendation model. */
+    val volumes: String? = null,
+    val polishEdition: String? = null
+)
+
 @Singleton
 class AiRepository @Inject constructor() {
 
@@ -158,15 +166,24 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
         romanceItems: List<AnimeItem>,
         mangaItems: List<AnimeItem>,
         watchlistItems: List<AnimeItem>,
+        readlistItems: List<AnimeItem>,
         sourceMode: SourceMode,
         targetMedium: TargetMedium,
         includeWatchlist: Boolean,
+        includeReadlist: Boolean,
         topN: Int,
         customTemplate: String?
     ): String {
+        val useWatchlist = targetMedium == TargetMedium.ANIME && includeWatchlist
+        val useReadlist  = targetMedium == TargetMedium.MANGA && includeReadlist
+        val aiWatchlist    = watchlistItems.filter { it.isVisibleToAi }
         val tierBlock      = buildTierBlock(generalItems, romanceItems, mangaItems, sourceMode)
-        val watchlistBlock = if (includeWatchlist) buildWatchlistBlock(watchlistItems) else ""
-        val knownBlock     = buildKnownBlock(generalItems, romanceItems, mangaItems, sourceMode, targetMedium)
+        val watchlistBlock = if (useWatchlist) buildWatchlistBlock(aiWatchlist) else ""
+        val readlistBlock  = if (useReadlist) buildReadlistBlock(readlistItems) else ""
+        val knownBlock     = buildKnownBlock(
+            generalItems, romanceItems, mangaItems, aiWatchlist, readlistItems,
+            sourceMode, targetMedium, useWatchlist, useReadlist
+        )
 
         if (!customTemplate.isNullOrBlank()) {
             val titleLabel = if (targetMedium == TargetMedium.MANGA) "Tytuł mangi" else "Tytuł anime"
@@ -174,17 +191,19 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
                 append(customTemplate
                     .replace("{TIER_LISTS}", tierBlock)
                     .replace("{WATCHLIST}", watchlistBlock)
+                    .replace("{READLIST}", readlistBlock)
                     .replace("{COUNT}", topN.toString()))
                 appendLine()
                 appendLine()
                 if (knownBlock.isNotEmpty()) { append(knownBlock); appendLine() }
                 appendLine("Odpowiedz WYŁĄCZNIE w formacie JSON — bez żadnego tekstu przed ani po, bez markdown:")
-                append("""[{"rank":1,"title":"$titleLabel","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu"},{"rank":2,"title":"...","reason":"..."}]""")
+                append(resultSchema(targetMedium, titleLabel))
             }
         }
 
         return buildDefaultPrompt(
-            topN, tierBlock, watchlistBlock, knownBlock, includeWatchlist, sourceMode, targetMedium
+            topN, tierBlock, watchlistBlock, readlistBlock, knownBlock,
+            useWatchlist, useReadlist, sourceMode, targetMedium
         )
     }
 
@@ -227,33 +246,49 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
         appendLine()
     }
 
+    private fun buildReadlistBlock(items: List<AnimeItem>) = buildString {
+        appendLine("=== READLISTA (mangi do przeczytania) ===")
+        items.forEach { appendLine("- ${it.title}") }
+        appendLine()
+    }
+
     /**
      * Titles the user already has in the target medium but which the tier block above does not
      * carry, so the model can be told to skip them.
      *
-     * Only cross-medium requests produce anything here. Asking for manga off an anime tier list
-     * sends no manga at all, so without this the model happily recommends titles sitting in the
-     * user's own manga list — the tiers it was shown contain no evidence they are already known.
+     * Tier lists become duplicate exclusions when their medium matches the target. The active flat
+     * queue is always included too, so the model cannot recommend an entry already waiting there.
      */
     private fun buildKnownBlock(
         general: List<AnimeItem>,
         romance: List<AnimeItem>,
         manga: List<AnimeItem>,
+        watchlist: List<AnimeItem>,
+        readlist: List<AnimeItem>,
         sourceMode: SourceMode,
-        targetMedium: TargetMedium
+        targetMedium: TargetMedium,
+        useWatchlist: Boolean,
+        useReadlist: Boolean
     ): String {
         val sourceIsManga = sourceMode == SourceMode.MANGA
-        val (items, label) = when {
-            targetMedium == TargetMedium.MANGA && !sourceIsManga ->
-                manga to "MANGI JUŻ ZNANE (nie proponuj ich)"
-            targetMedium == TargetMedium.ANIME && sourceIsManga ->
-                (general + romance) to "ANIME JUŻ ZNANE (nie proponuj ich)"
-            else -> return ""
+        val items = when (targetMedium) {
+            TargetMedium.MANGA -> buildList {
+                if (!sourceIsManga) addAll(manga)
+                if (!useReadlist) addAll(readlist)
+            }
+            TargetMedium.ANIME -> buildList {
+                if (sourceIsManga) addAll(general + romance)
+                if (!useWatchlist) addAll(watchlist)
+            }
         }
         if (items.isEmpty()) return ""
+        val label = if (targetMedium == TargetMedium.MANGA)
+            "MANGI JUŻ ZNANE (nie proponuj ich)"
+        else
+            "ANIME JUŻ ZNANE (nie proponuj ich)"
         return buildString {
             appendLine("=== $label ===")
-            items.forEach { appendLine("- ${it.title}") }
+            items.distinctBy { it.title.lowercase() }.forEach { appendLine("- ${it.title}") }
             appendLine()
         }
     }
@@ -276,8 +311,10 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
         topN: Int,
         tierBlock: String,
         watchlistBlock: String,
+        readlistBlock: String,
         knownBlock: String,
-        includeWatchlist: Boolean,
+        useWatchlist: Boolean,
+        useReadlist: Boolean,
         sourceMode: SourceMode,
         targetMedium: TargetMedium
     ) = buildString {
@@ -298,27 +335,40 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
             appendLine("UWAGA: powyższe listy to $from, a odpowiedź ma dotyczyć $to. Przełóż gust na drugie medium — te same gatunki, klimat emocjonalny i styl narracji, tylko w innej formie. Adaptacje i pierwowzory tytułów z list powyżej się nie liczą: użytkownik już je zna.")
             appendLine()
         }
-        if (includeWatchlist) {
+        if (useWatchlist) {
             append(watchlistBlock)
             appendLine("Na podstawie gustu użytkownika wynikającego z tier list, wybierz TOP $topN anime z watchlisty, które najprawdopodobniej najbardziej mu się spodobają.")
             appendLine("Weź pod uwagę: gatunki, klimat emocjonalny, styl narracji, mroczność vs lekkość, tempo akcji.")
             appendLine("Jeśli watchlista ma mniej niż $topN tytułów, oceń wszystkie dostępne.")
+        } else if (useReadlist) {
+            append(readlistBlock)
+            appendLine("Na podstawie gustu uzytkownika wynikajacego z tier list, wybierz TOP $topN mang z readlisty, ktore najprawdopodobniej najbardziej mu sie spodobaja.")
+            appendLine("Wez pod uwage: gatunki, klimat emocjonalny, styl narracji, mrocznosc vs lekkosc, tempo akcji.")
+            appendLine("Jesli readlista ma mniej niz $topN tytulow, ocen wszystkie dostepne.")
         } else {
             appendLine("Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP $topN $plural (nieobecnych w żadnej z powyższych list), które najprawdopodobniej najbardziej mu się spodobają.")
             appendLine("Weź pod uwagę: gatunki, klimat emocjonalny, styl narracji, mroczność vs lekkość, tempo akcji.")
         }
         appendLine()
         appendLine("Odpowiedz WYŁĄCZNIE w formacie JSON — bez żadnego tekstu przed ani po, bez markdown:")
-        appendLine("""[{"rank":1,"title":"$titleLabel","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu"},{"rank":2,"title":"...","reason":"..."}]""")
+        appendLine(resultSchema(targetMedium, titleLabel))
         appendLine()
         append(
             when {
-                includeWatchlist -> "WAŻNE: tytuły muszą być DOKŁADNIE takie same jak na watchliście. Cała odpowiedź po polsku."
-                isManga          -> "WAŻNE: proponuj wyłącznie mangi (nie anime), których NIE MA na żadnej liście powyżej. Cała odpowiedź po polsku."
-                else             -> "WAŻNE: proponuj wyłącznie anime (nie mangi), których NIE MA na żadnej liście powyżej. Cała odpowiedź po polsku."
+                useWatchlist -> "WAŻNE: tytuły muszą być DOKŁADNIE takie same jak na watchliście. Cała odpowiedź po polsku."
+                useReadlist  -> "WAŻNE: tytuły muszą być DOKŁADNIE takie same jak na readliście. Cała odpowiedź po polsku."
+                isManga      -> "WAŻNE: proponuj wyłącznie mangi (nie anime), których NIE MA na żadnej liście powyżej. Cała odpowiedź po polsku."
+                else         -> "WAŻNE: proponuj wyłącznie anime (nie mangi), których NIE MA na żadnej liście powyżej. Cała odpowiedź po polsku."
             }
         )
     }
+
+    private fun resultSchema(targetMedium: TargetMedium, titleLabel: String): String =
+        if (targetMedium == TargetMedium.MANGA) {
+            """[{"rank":1,"title":"$titleLabel","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu","volumes":"42+","polishEdition":"Tak"},{"rank":2,"title":"...","reason":"...","volumes":"Nie wiadomo","polishEdition":"Nie / Tak / Nie wiadomo"}]"""
+        } else {
+            """[{"rank":1,"title":"$titleLabel","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu"},{"rank":2,"title":"...","reason":"..."}]"""
+        }
 
     fun buildChatPrompt(
         question: String,
@@ -326,29 +376,52 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
         romanceItems: List<AnimeItem>,
         mangaItems: List<AnimeItem>,
         watchlistItems: List<AnimeItem>,
+        readlistItems: List<AnimeItem>,
         sourceMode: SourceMode,
         targetMedium: TargetMedium,
-        includeWatchlist: Boolean
+        includeWatchlist: Boolean,
+        includeReadlist: Boolean
     ): String {
+        val useWatchlist = targetMedium == TargetMedium.ANIME && includeWatchlist
+        val useReadlist  = targetMedium == TargetMedium.MANGA && includeReadlist
+        val aiWatchlist    = watchlistItems.filter { it.isVisibleToAi }
         val tierBlock      = buildTierBlock(generalItems, romanceItems, mangaItems, sourceMode)
-        val watchlistBlock = if (includeWatchlist) buildWatchlistBlock(watchlistItems) else ""
+        val watchlistBlock = if (useWatchlist) buildWatchlistBlock(aiWatchlist) else ""
+        val readlistBlock  = if (useReadlist) buildReadlistBlock(readlistItems) else ""
         return buildString {
             append(expertLine(sourceMode, targetMedium).removeSuffix("."))
             appendLine(" Masz dostęp do tier list użytkownika.")
             appendLine()
             append(tierBlock)
-            if (includeWatchlist) append(watchlistBlock)
+            if (useWatchlist) append(watchlistBlock)
+            if (useReadlist) append(readlistBlock)
             appendLine("Pytanie: $question")
             appendLine()
             append("Odpowiedz po polsku, konkretnie i zwięźle.")
         }
     }
 
-    fun parseResults(json: String): List<Pair<String, String>> {
+    fun parseResults(json: String): List<AiRecommendation> {
         val arr = JSONArray(json)
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
-            o.getString("title") to o.getString("reason")
+            AiRecommendation(
+                title         = o.getString("title"),
+                reason        = o.getString("reason"),
+                volumes       = o.optionalText("volumes"),
+                polishEdition = o.optionalText("polishEdition")?.normalizeYesNo()
+            )
         }
+    }
+
+    private fun JSONObject.optionalText(key: String): String? {
+        val value = opt(key)
+        return value?.takeUnless { it == JSONObject.NULL }?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun String.normalizeYesNo(): String = when (trim().lowercase()) {
+        "true", "yes", "tak" -> "Tak"
+        "false", "no", "nie" -> "Nie"
+        else                   -> this
     }
 }

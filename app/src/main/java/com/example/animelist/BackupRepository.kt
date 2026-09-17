@@ -58,6 +58,7 @@ class BackupRepository @Inject constructor(
                 put("totalEpisodes",   item.totalEpisodes ?: JSONObject.NULL)
                 put("episodeDuration", item.episodeDuration ?: JSONObject.NULL)
                 put("tierLabel",       item.tierLabel ?: JSONObject.NULL)
+                put("isVisibleToAi",   item.isVisibleToAi)
             })
         }
         val sepsArr = JSONArray()
@@ -371,6 +372,7 @@ class BackupRepository @Inject constructor(
         episodesAired   = if (o.isNull("episodesAired")) null else o.optInt("episodesAired"),
         totalEpisodes   = if (o.isNull("totalEpisodes")) null else o.optInt("totalEpisodes"),
         episodeDuration = if (o.isNull("episodeDuration")) null else o.optInt("episodeDuration"),
-        tierLabel       = o.optString("tierLabel").takeIf { it.isNotEmpty() && it != "null" }
+        tierLabel       = o.optString("tierLabel").takeIf { it.isNotEmpty() && it != "null" },
+        isVisibleToAi   = o.optBoolean("isVisibleToAi", true)
     )
 }

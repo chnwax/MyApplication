@@ -47,6 +47,7 @@ class AiRecommendFragment : Fragment() {
     private var romanceItems:   List<AnimeItem> = emptyList()
     private var mangaItems:     List<AnimeItem> = emptyList()
     private var watchlistItems: List<AnimeItem> = emptyList()
+    private var readlistItems:  List<AnimeItem> = emptyList()
     private var customPrompts: List<Pair<String, String>> = emptyList()
     private val builtinPrompts = AiRepository.BUILTIN_PROMPTS
     private var selectedPromptIndex = 0
@@ -86,6 +87,7 @@ class AiRecommendFragment : Fragment() {
         vm.romanceList.observe(viewLifecycleOwner) { romanceItems  = it; refreshCounts() }
         vm.mangaList.observe(viewLifecycleOwner)   { mangaItems    = it; refreshCounts() }
         vm.watchlist.observe(viewLifecycleOwner)   { watchlistItems = it; refreshCounts() }
+        vm.readlist.observe(viewLifecycleOwner)    { readlistItems = it; refreshCounts() }
 
         aiVM.isLoading.observe(viewLifecycleOwner) { setLoading(it) }
         aiVM.result.observe(viewLifecycleOwner) { res ->
@@ -110,6 +112,7 @@ class AiRecommendFragment : Fragment() {
         setupSourceModeToggle()
         setupTargetMediumToggle()
         setupWatchlistSwitch()
+        setupReadlistSwitch()
         setupModeToggle()
         setupButtons()
         loadKeysAsync()
@@ -231,17 +234,15 @@ class AiRecommendFragment : Fragment() {
         }
     }
 
-    /**
-     * The watchlist only ever holds anime, so "recommend from the watchlist" cannot produce manga.
-     * A manga target therefore forces the watchlist off and locks the switch. The source is free
-     * either way — the manga tier list can still drive anime picks with the watchlist on.
-     */
+    /** Shows the queue matching the requested medium while preserving both choices in the VM. */
     private fun applyTargetMediumConstraint() {
         val isManga = aiVM.targetMedium == TargetMedium.MANGA
+        binding.layoutWatchlistOption.visibility = if (isManga) View.GONE else View.VISIBLE
+        binding.layoutReadlistOption.visibility  = if (isManga) View.VISIBLE else View.GONE
         binding.switchWatchlist.isEnabled = !isManga
-        // Flipping this fires the listener, which updates the hint and the counts for us.
-        if (isManga && binding.switchWatchlist.isChecked) binding.switchWatchlist.isChecked = false
-        else refreshWatchlistHint()
+        binding.switchReadlist.isEnabled  = isManga
+        refreshWatchlistHint()
+        refreshReadlistHint()
     }
 
     private fun setupModeToggle() {
@@ -271,18 +272,33 @@ class AiRecommendFragment : Fragment() {
             refreshWatchlistHint()
             refreshCounts()
         }
-        // Runs once the switch has a listener, so a manga target that forces it off is mirrored
-        // into the ViewModel rather than only into the widget.
+        // Runs once the switch has a listener so the hint matches the persisted ViewModel state.
         applyTargetMediumConstraint()
         refreshCountSpinnerLabels()
     }
 
-    private fun refreshWatchlistHint() {
-        binding.tvWatchlistModeHint.text = when {
-            aiVM.includeWatchlist                   -> "Poleca z listy do obejrzenia"
-            aiVM.targetMedium == TargetMedium.MANGA -> "Proponuje nowe mangi spoza list"
-            else                                    -> "Proponuje nowe anime spoza list"
+    private fun setupReadlistSwitch() {
+        binding.switchReadlist.isChecked = aiVM.includeReadlist
+        binding.switchReadlist.setOnCheckedChangeListener { _, isChecked ->
+            aiVM.includeReadlist = isChecked
+            refreshReadlistHint()
+            refreshCounts()
         }
+        applyTargetMediumConstraint()
+    }
+
+    private fun refreshWatchlistHint() {
+        binding.tvWatchlistModeHint.text = if (aiVM.includeWatchlist)
+            "Poleca z listy do obejrzenia"
+        else
+            "Proponuje nowe anime spoza list"
+    }
+
+    private fun refreshReadlistHint() {
+        binding.tvReadlistModeHint.text = if (aiVM.includeReadlist)
+            "Poleca z listy do przeczytania"
+        else
+            "Proponuje nowe mangi spoza list"
     }
 
     private fun setupButtons() {
@@ -323,6 +339,7 @@ class AiRecommendFragment : Fragment() {
                 romanceItems  = romanceItems,
                 mangaItems    = mangaItems,
                 watchlistItems = watchlistItems,
+                readlistItems  = readlistItems,
                 customTemplate = template
             )
         }
@@ -346,7 +363,8 @@ class AiRecommendFragment : Fragment() {
                 generalItems   = generalItems,
                 romanceItems   = romanceItems,
                 mangaItems     = mangaItems,
-                watchlistItems = watchlistItems
+                watchlistItems = watchlistItems,
+                readlistItems  = readlistItems
             )
         }
     }
@@ -440,27 +458,36 @@ class AiRecommendFragment : Fragment() {
 
     private fun refreshCounts() {
         if (_binding == null) return
-        val wCount = watchlistItems.size
+        val wTotal = watchlistItems.size
+        val wCount = watchlistItems.count { it.isVisibleToAi }
+        val dCount = readlistItems.size
         val gCount = generalItems.size
         val rCount = romanceItems.size
         val mCount = mangaItems.size
+        val wLabel = if (wCount == wTotal) "$wCount" else "$wCount/$wTotal dla AI"
         binding.tvWatchlistCount.text =
-            "Watchlista $wCount  ·  Ogólna $gCount  ·  Romans $rCount  ·  Manga $mCount"
+            "Watchlista $wLabel  ·  Readlista $dCount  ·  Ogólna $gCount  ·  Romans $rCount  ·  Manga $mCount"
 
         val canGo = canAsk()
         binding.btnAsk.isEnabled = canGo
 
         if (!canGo && binding.layoutRequest.visibility == View.VISIBLE) {
             val msg = when {
-                aiVM.includeWatchlist && wCount == 0 ->
-                    WARN_PREFIX + "watchlista jest pusta — dodaj anime do obejrzenia, żeby AI mogło polecić."
-                !aiVM.includeWatchlist && aiVM.sourceMode == SourceMode.BOTH && gCount == 0 && rCount == 0 ->
+                aiVM.targetMedium == TargetMedium.ANIME && aiVM.includeWatchlist && wCount == 0 ->
+                    WARN_PREFIX + if (wTotal == 0) {
+                        "watchlista jest pusta — dodaj anime do obejrzenia, żeby AI mogło polecić."
+                    } else {
+                        "wszystkie anime z watchlisty są ukryte przed AI."
+                    }
+                aiVM.targetMedium == TargetMedium.MANGA && aiVM.includeReadlist && dCount == 0 ->
+                    WARN_PREFIX + "readlista jest pusta — dodaj mangi do przeczytania, żeby AI mogło polecić."
+                !usesActiveQueue() && aiVM.sourceMode == SourceMode.BOTH && gCount == 0 && rCount == 0 ->
                     WARN_PREFIX + "obie listy są puste."
-                !aiVM.includeWatchlist && aiVM.sourceMode == SourceMode.GENERAL && gCount == 0 ->
+                !usesActiveQueue() && aiVM.sourceMode == SourceMode.GENERAL && gCount == 0 ->
                     WARN_PREFIX + "lista ogólna jest pusta."
-                !aiVM.includeWatchlist && aiVM.sourceMode == SourceMode.ROMANCE && rCount == 0 ->
+                !usesActiveQueue() && aiVM.sourceMode == SourceMode.ROMANCE && rCount == 0 ->
                     WARN_PREFIX + "lista romans jest pusta."
-                !aiVM.includeWatchlist && aiVM.sourceMode == SourceMode.MANGA && mCount == 0 ->
+                !usesActiveQueue() && aiVM.sourceMode == SourceMode.MANGA && mCount == 0 ->
                     WARN_PREFIX + "lista manga jest pusta."
                 else -> ""
             }
@@ -478,8 +505,9 @@ class AiRecommendFragment : Fragment() {
             AiProvider.GEMINI -> (sp.getString(KEY_GEMINI, "") ?: "").isNotBlank()
         }
         if (!hasKey) return false
-        return if (aiVM.includeWatchlist) {
-            watchlistItems.isNotEmpty()
+        return if (usesActiveQueue()) {
+            if (aiVM.targetMedium == TargetMedium.MANGA) readlistItems.isNotEmpty()
+            else watchlistItems.any { it.isVisibleToAi }
         } else {
             when (aiVM.sourceMode) {
                 SourceMode.BOTH    -> generalItems.isNotEmpty() || romanceItems.isNotEmpty()
@@ -490,22 +518,28 @@ class AiRecommendFragment : Fragment() {
         }
     }
 
+    private fun usesActiveQueue(): Boolean =
+        if (aiVM.targetMedium == TargetMedium.MANGA) aiVM.includeReadlist else aiVM.includeWatchlist
+
     // ── Result rendering ──────────────────────────────────────────────────────
 
-    private fun showResults(items: List<Pair<String, String>>) {
+    private fun showResults(items: List<AiRecommendation>) {
         if (_binding == null) return
         val ctx     = requireContext()
         val density = resources.displayMetrics.density
 
         binding.tvResultsHeader.visibility = View.VISIBLE
         binding.tvResultsHeader.text = when {
-            aiVM.includeWatchlist                   -> "Top ${items.size} rekomendacji z watchlisty"
+            aiVM.targetMedium == TargetMedium.ANIME && aiVM.includeWatchlist ->
+                "Top ${items.size} rekomendacji z watchlisty"
+            aiVM.targetMedium == TargetMedium.MANGA && aiVM.includeReadlist ->
+                "Top ${items.size} rekomendacji z readlisty"
             aiVM.targetMedium == TargetMedium.MANGA -> "Top ${items.size} rekomendacji nowych mang"
             else                                    -> "Top ${items.size} rekomendacji nowych anime"
         }
         binding.llResults.removeAllViews()
 
-        items.forEachIndexed { idx, (title, reason) ->
+        items.forEachIndexed { idx, item ->
             val card = com.google.android.material.card.MaterialCardView(ctx).apply {
                 layoutParams = android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
@@ -543,13 +577,13 @@ class AiRecommendFragment : Fragment() {
                 )
             }
             val tvTitle = android.widget.TextView(ctx).apply {
-                text     = title
+                text     = item.title
                 textSize = 14f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.text_primary))
             }
             val tvReason = android.widget.TextView(ctx).apply {
-                text     = reason
+                text     = item.reason
                 textSize = 12.5f
                 setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.text_secondary))
                 setLineSpacing(0f, 1.4f)
@@ -559,6 +593,24 @@ class AiRecommendFragment : Fragment() {
                 ).apply { topMargin = (4 * density).toInt() }
             }
             col.addView(tvTitle)
+            if (aiVM.targetMedium == TargetMedium.MANGA) {
+                col.addView(android.widget.TextView(ctx).apply {
+                    val edition = item.polishEdition ?: "Nie wiadomo"
+                    val volumes = item.volumes ?: "Nie wiadomo"
+                    text = "Wydanie PL: $edition   ·   Tomy: $volumes"
+                    textSize = 12f
+                    setTextColor(ThemeManager.primaryColor(ctx))
+                    setBackgroundResource(R.drawable.bg_pill_neutral)
+                    setPadding(
+                        (8 * density).toInt(), (4 * density).toInt(),
+                        (8 * density).toInt(), (4 * density).toInt()
+                    )
+                    layoutParams = android.widget.LinearLayout.LayoutParams(
+                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = (7 * density).toInt() }
+                })
+            }
             col.addView(tvReason)
             row.addView(tvRank)
             row.addView(col)
@@ -584,8 +636,8 @@ class AiRecommendFragment : Fragment() {
         binding.toggleProvider.isEnabled     = !loading
         binding.toggleSourceMode.isEnabled   = !loading
         binding.toggleTargetMedium.isEnabled = !loading
-        // A manga target keeps the watchlist switch locked off even when nothing is loading.
         binding.switchWatchlist.isEnabled  = !loading && aiVM.targetMedium != TargetMedium.MANGA
+        binding.switchReadlist.isEnabled   = !loading && aiVM.targetMedium == TargetMedium.MANGA
     }
 
     private fun setChatLoading(loading: Boolean) {
@@ -597,8 +649,8 @@ class AiRecommendFragment : Fragment() {
         binding.toggleProvider.isEnabled     = !loading
         binding.toggleSourceMode.isEnabled   = !loading
         binding.toggleTargetMedium.isEnabled = !loading
-        // A manga target keeps the watchlist switch locked off even when nothing is loading.
         binding.switchWatchlist.isEnabled  = !loading && aiVM.targetMedium != TargetMedium.MANGA
+        binding.switchReadlist.isEnabled   = !loading && aiVM.targetMedium == TargetMedium.MANGA
         binding.toggleMode.isEnabled       = !loading
     }
 

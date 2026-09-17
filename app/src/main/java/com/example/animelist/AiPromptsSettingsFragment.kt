@@ -191,7 +191,7 @@ class AiPromptsSettingsFragment : BaseSettingsFragment() {
         }
 
         val etText = EditText(ctx).apply {
-            hint = "Treść promptu\n\nOpcjonalne: {TIER_LISTS}, {WATCHLIST}, {COUNT}\nFormat JSON dodawany automatycznie — pisz normalnie."
+            hint = "Treść promptu\n\nOpcjonalne: {TIER_LISTS}, {WATCHLIST}, {READLIST}, {COUNT}\nFormat JSON dodawany automatycznie — pisz normalnie."
             setText(existing?.text ?: "")
             textSize = 12f
             minLines = 8

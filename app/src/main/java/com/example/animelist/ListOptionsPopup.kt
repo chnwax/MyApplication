@@ -27,6 +27,8 @@ object ListOptionsPopup {
         onImport: () -> Unit,
         onCopy: () -> Unit,
         onCopyAll: () -> Unit,
+        showAiVisibility: Boolean = false,
+        onAiVisibility: () -> Unit = {},
     ) {
         val view = LayoutInflater.from(anchor.context).inflate(R.layout.popup_list_menu, null)
         val tint = ColorStateList.valueOf(accent)
@@ -34,6 +36,7 @@ object ListOptionsPopup {
         ImageViewCompat.setImageTintList(view.findViewById<ImageView>(R.id.ic_import), tint)
         ImageViewCompat.setImageTintList(view.findViewById<ImageView>(R.id.ic_copy), tint)
         ImageViewCompat.setImageTintList(view.findViewById<ImageView>(R.id.ic_copy_all), tint)
+        ImageViewCompat.setImageTintList(view.findViewById<ImageView>(R.id.ic_ai_visibility), tint)
 
         val widthPx = (236 * anchor.resources.displayMetrics.density).toInt()
         val popup = PopupWindow(
@@ -53,6 +56,10 @@ object ListOptionsPopup {
             sepRow.visibility = View.GONE
         }
         view.findViewById<View>(R.id.row_import).setOnClickListener { popup.dismiss(); onImport() }
+        view.findViewById<View>(R.id.row_ai_visibility).apply {
+            visibility = if (showAiVisibility) View.VISIBLE else View.GONE
+            if (showAiVisibility) setOnClickListener { popup.dismiss(); onAiVisibility() }
+        }
         view.findViewById<View>(R.id.row_copy).setOnClickListener { popup.dismiss(); onCopy() }
         view.findViewById<View>(R.id.row_copy_all).setOnClickListener { popup.dismiss(); onCopyAll() }
 

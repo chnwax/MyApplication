@@ -4,11 +4,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.Normalizer
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,6 +24,59 @@ internal const val TENRAI_REQUEST_SPACING_MS = 200L
 // Related manga entries walked when collecting cover art. Each one costs two spaced requests, so
 // this is the cap that keeps the picker under a couple of seconds on a long-running series.
 private const val MANGA_RELATION_LIMIT = 4
+
+// Anime adaptations walked for landscape art. Berserk alone has seven, and they cost the same two
+// spaced requests each, so only the first few are worth the wait.
+private const val MANGA_ADAPTATION_LIMIT = 4
+
+// Covers taken from MangaDex. It publishes every volume of every localised edition — 118 of them
+// for Berserk — so this caps what the picker renders in one row, not what is available.
+private const val MANGADEX_COVER_LIMIT = 24
+
+// MAL appends a size letter before the extension: `157897l.jpg` is 422x600, `157897.jpg` is the
+// same art at 225x320. Stripping it is what lets the two fold into one entry.
+private val MAL_SIZE_SUFFIX = Regex("(?<=\\d)[tlv]$")
+
+/**
+ * The piece of art a URL points at, ignoring which size or format of it was requested.
+ *
+ * Both hosts serve one cover under several URLs: MAL as `157897l.jpg` / `157897.jpg` /
+ * `157897l.webp`, AniList as the same filename under `cover/large/` and `cover/medium/`. The
+ * filename minus size suffix and extension is the part that actually identifies the image.
+ */
+private fun String.artKey(): String {
+    val file = substringBefore('?').substringAfterLast('/')
+    return file.substringBeforeLast('.', file).replace(MAL_SIZE_SUFFIX, "")
+}
+
+/**
+ * [distinct] by artwork rather than by URL. Keeps the first URL seen for each image, so callers
+ * control which size survives by emitting the largest one first.
+ */
+private fun List<String>.distinctArt(): List<String> {
+    val seen = HashSet<String>()
+    return filter { seen.add(it.artKey()) }
+}
+
+private val TANUKI_DETAIL_PATH = Regex("/strony/manga/\\d+-[^/]+/?")
+private val TANUKI_RESULTS_TABLE = Regex(
+    "<table class=\\\"animelist strippedlist\\\"[\\s\\S]*?</table>"
+)
+private val TANUKI_RESULT_LINK = Regex(
+    "<a\\s+href=\\\"(/strony/manga/\\d+-[^\\\"]+)\\\"[^>]*>\\s*([^<]+?)\\s*</a>"
+)
+
+private fun decodeBasicHtml(value: String): String = value
+    .replace("&amp;", "&")
+    .replace("&quot;", "\"")
+    .replace("&#39;", "'")
+    .replace("&apos;", "'")
+
+private fun normalizeTitle(value: String): String = Normalizer
+    .normalize(value, Normalizer.Form.NFD)
+    .replace("\\p{Mn}+".toRegex(), "")
+    .lowercase()
+    .replace("[^\\p{L}\\p{N}]".toRegex(), "")
 
 data class AnimeSearchResult(
     val malId: Int,
@@ -35,6 +91,14 @@ data class AnimeSearchResult(
     /** Manga hit — `episodes` holds the chapter count and there is no duration. */
     val isManga: Boolean = false
 )
+
+data class MangaDetails(
+    val synopsis: String?,
+    val score: Double?,
+    val volumes: Int?
+)
+
+enum class PolishEditionStatus { AVAILABLE, UNAVAILABLE, UNKNOWN }
 
 @Singleton
 class JikanService @Inject constructor(
@@ -408,25 +472,110 @@ class JikanService @Inject constructor(
      * `/manga/{id}` is primary; AniList `Media(type:MANGA)` is the fallback, same shape as the
      * anime path.
      */
-    suspend fun fetchMangaSynopsisAndScore(malId: Int): Pair<String?, Double?> =
+    suspend fun fetchMangaDetails(malId: Int): MangaDetails =
         withContext(Dispatchers.IO) {
             try {
                 val m = api.getManga(malId).data
                 if (m != null && m.malId > 0) {
-                    val syn = m.synopsis?.takeIfNotNull()
-                    if (syn != null) return@withContext syn to m.score?.takeIf { it > 0.0 }
+                    return@withContext MangaDetails(
+                        synopsis = m.synopsis?.takeIfNotNull(),
+                        score    = m.score?.takeIf { it > 0.0 },
+                        volumes  = m.volumes?.takeIf { it > 0 }
+                    )
                 }
             } catch (_: Exception) {}
             try {
                 val q = "query(\$id:Int){Media(idMal:\$id,type:MANGA)" +
-                        "{description(asHtml:false) averageScore}}"
+                        "{description(asHtml:false) averageScore volumes}}"
                 val media = aniPost(q, JSONObject().put("id", malId))
                     ?.optJSONObject("data")?.optJSONObject("Media")
-                    ?: return@withContext null to null
-                stripHtml(media.optString("description")) to
-                    media.optDouble("averageScore", 0.0).takeIf { it > 0 }?.div(10.0)
-            } catch (e: Exception) { null to null }
+                    ?: return@withContext MangaDetails(null, null, null)
+                MangaDetails(
+                    synopsis = stripHtml(media.optString("description")),
+                    score    = media.optDouble("averageScore", 0.0)
+                        .takeIf { it > 0 }?.div(10.0),
+                    volumes  = media.optInt("volumes", 0).takeIf { it > 0 }
+                )
+            } catch (e: Exception) { MangaDetails(null, null, null) }
         }
+
+    suspend fun fetchMangaSynopsisAndScore(malId: Int): Pair<String?, Double?> {
+        val details = fetchMangaDetails(malId)
+        return details.synopsis to details.score
+    }
+
+    /**
+     * Tanuki tracks Polish print releases separately from the original publication. It has no
+     * public JSON API, so read only the two factual fields from its public manga page. A missing
+     * Tanuki entry is UNKNOWN, never a guessed "no".
+     */
+    suspend fun fetchPolishEditionStatus(title: String): PolishEditionStatus =
+        withContext(Dispatchers.IO) {
+            val beforeColon = title.substringBefore(':').trim()
+            val variants = (if (beforeColon.length >= 4 && beforeColon != title) {
+                listOf(beforeColon, title)
+            } else {
+                listOf(title, beforeColon)
+            } + title.substringBefore(" - ").trim()).filter { it.isNotBlank() }.distinct()
+            for (variant in variants) {
+                val status = fetchPolishEditionStatusOnce(variant)
+                if (status != PolishEditionStatus.UNKNOWN) return@withContext status
+            }
+            PolishEditionStatus.UNKNOWN
+        }
+
+    private fun fetchPolishEditionStatusOnce(title: String): PolishEditionStatus = try {
+        val searchUrl = "https://manga.tanuki.pl/strony/manga/lista/".toHttpUrl()
+            .newBuilder()
+            .addQueryParameter("title", title)
+            .build()
+        val searchRequest = Request.Builder()
+            .url(searchUrl)
+            .header("User-Agent", "AnimeApp/1.0 (manga metadata lookup)")
+            .build()
+        httpClient.newCall(searchRequest).execute().use { response ->
+            if (!response.isSuccessful) return PolishEditionStatus.UNKNOWN
+            val searchBody = response.body?.string() ?: return PolishEditionStatus.UNKNOWN
+            val finalPath = response.request.url.encodedPath
+            if (TANUKI_DETAIL_PATH.matches(finalPath)) {
+                return parseTanukiPolishEdition(searchBody)
+            }
+
+            val path = findTanukiMangaPath(searchBody, title)
+                ?: return PolishEditionStatus.UNKNOWN
+            val detailRequest = Request.Builder()
+                .url("https://manga.tanuki.pl$path")
+                .header("User-Agent", "AnimeApp/1.0 (manga metadata lookup)")
+                .build()
+            httpClient.newCall(detailRequest).execute().use { detailResponse ->
+                if (!detailResponse.isSuccessful) return PolishEditionStatus.UNKNOWN
+                parseTanukiPolishEdition(
+                    detailResponse.body?.string() ?: return PolishEditionStatus.UNKNOWN
+                )
+            }
+        }
+    } catch (_: Exception) {
+        PolishEditionStatus.UNKNOWN
+    }
+
+    internal fun parseTanukiPolishEdition(html: String): PolishEditionStatus {
+        if (!html.contains("<div class=\"sitem\">")) return PolishEditionStatus.UNKNOWN
+        return if (html.contains("Wydanie polskie:")) {
+            PolishEditionStatus.AVAILABLE
+        } else {
+            PolishEditionStatus.UNAVAILABLE
+        }
+    }
+
+    internal fun findTanukiMangaPath(html: String, title: String): String? {
+        val table = TANUKI_RESULTS_TABLE.find(html)?.value ?: return null
+        val candidates = TANUKI_RESULT_LINK.findAll(table).map { match ->
+            match.groupValues[1] to decodeBasicHtml(match.groupValues[2].trim())
+        }.distinctBy { it.first }.toList()
+        val normalizedTitle = normalizeTitle(title)
+        return candidates.firstOrNull { normalizeTitle(it.second) == normalizedTitle }?.first
+            ?: candidates.singleOrNull()?.first
+    }
 
     suspend fun fetchSynopsis(malId: Int): String? =
         withContext(Dispatchers.IO) {
@@ -504,11 +653,229 @@ class JikanService @Inject constructor(
      * AniList also answers 403 often enough that an AniList-only path meant the manga picker was
      * usually empty while the anime one, carried by Tenrai, looked fine.
      */
-    suspend fun fetchMangaCovers(malId: Int): List<String> =
+    suspend fun fetchMangaCovers(malId: Int, title: String = ""): List<String> =
         withContext(Dispatchers.IO) {
-            val tenrai = fetchMangaCoversFromTenrai(malId)
-            if (tenrai.isNotEmpty()) return@withContext tenrai
-            fetchMangaCoversFromAniList(malId)
+            // All three sources every time. Tenrai carries the volume art — 20 pictures on a long
+            // series — but never above MAL's 422x600, while AniList adds a 460x657 `extraLarge`
+            // and the wide banner. Returning early on a non-empty Tenrai result hid those
+            // whenever Tenrai answered at all, which is nearly always.
+            //
+            // Landscape art leads. Everything a manga entry publishes is a book cover, and a
+            // portrait cover centre-cropped into a wide backdrop slot shows a strip of the middle
+            // of the artwork — which is what made the picker's output look wrong rather than
+            // merely sparse. Banners and adaptation stills are the only wide art a manga has, so
+            // they go first and the covers stay on as the alternative.
+            val wide     = fetchMangaWideArt(malId, title)
+            val mangaDex = if (title.isBlank()) emptyList() else fetchMangaCoversFromMangaDex(title)
+            val tenrai   = fetchMangaCoversFromTenrai(malId)
+            val aniList  = fetchMangaCoversFromAniList(malId)
+            (wide + mangaDex + tenrai + aniList).distinctArt()
+        }
+
+    /**
+     * Landscape artwork for a manga: its own AniList banner plus the stills its anime adaptations
+     * carry.
+     *
+     * A manga has no wide art of its own beyond the banner, but an adaptation's trailer thumbnail
+     * is 1280x720 and an AniList banner is 1900x400 — both the shape a backdrop slot wants. This
+     * is the same art the anime picker already offers, reached through the `Adaptation` relation.
+     */
+    private suspend fun fetchMangaWideArt(malId: Int, title: String): List<String> {
+        val out = mutableListOf<String>()
+
+        runCatching { aniBannerImage(malId, "MANGA") }.getOrNull()?.let(out::add)
+        if (title.isNotBlank()) out.addAll(fetchMangaWideArtFromKitsu(title))
+
+        for (id in mangaAdaptationIds(malId, title)) {
+            runCatching {
+                val trailer = api.getAnime(id).data?.trailer?.images
+                // `maximumImageUrl` is YouTube's maxresdefault, which 404s on older uploads; the
+                // 640x480 large is the one that always exists, so both are offered.
+                trailer?.maximumImageUrl?.takeIfNotNull()?.let(out::add)
+                trailer?.largeImageUrl?.takeIfNotNull()?.let(out::add)
+            }
+            delay(TENRAI_REQUEST_SPACING_MS)
+            runCatching { aniBannerImage(id, "ANIME") }.getOrNull()?.let(out::add)
+            delay(TENRAI_REQUEST_SPACING_MS)
+        }
+        return out.distinctArt()
+    }
+
+    /**
+     * Kitsu's `coverImage` — landscape key art drawn for the manga itself.
+     *
+     * This is the piece the other sources have no equivalent of. MAL, Tenrai and MangaDex publish
+     * volume covers and nothing else, and AniList gives one banner; Kitsu keeps a separate wide
+     * illustration per entry, so a title with no anime adaptation still gets artwork that fits a
+     * backdrop. Measured 3360x800 for Chainsaw Man, 1297x444 for Ajin, 1280x1005 for Fire Punch.
+     *
+     * `large` leads `original` because Kitsu's derivative is both wider and a fraction of the
+     * weight — 109 KB against 380 KB on Chainsaw Man — and the picker loads a whole row at once.
+     */
+    private fun fetchMangaWideArtFromKitsu(title: String): List<String> = try {
+        val url = "https://kitsu.io/api/edge/manga".toHttpUrl().newBuilder()
+            .addQueryParameter("filter[text]", title)
+            .addQueryParameter("page[limit]", "3")
+            .build()
+        val data = jsonGet(url, "Kitsu", "application/vnd.api+json")?.optJSONArray("data")
+        val wanted = normalizeTitle(title)
+        val out = mutableListOf<String>()
+        if (data != null) for (i in 0 until data.length()) {
+            val attrs = data.optJSONObject(i)?.optJSONObject("attributes") ?: continue
+            if (!matchesMangaTitle(wanted, *kitsuTitles(attrs).toTypedArray())) continue
+            val cover = attrs.optJSONObject("coverImage") ?: continue
+            cover.optString("large").takeIfNotNull()?.let { out += it }
+            cover.optString("original").takeIfNotNull()?.let { out += it }
+        }
+        out
+    } catch (e: Exception) {
+        android.util.Log.w("JikanService", "Kitsu wide art for \"$title\" failed", e)
+        emptyList()
+    }
+
+    /** Canonical plus every localised title Kitsu lists, for the [matchesMangaTitle] check. */
+    private fun kitsuTitles(attrs: JSONObject): List<String> {
+        val out = mutableListOf<String>()
+        attrs.optString("canonicalTitle").takeIfNotNull()?.let { out += it }
+        attrs.optJSONObject("titles")?.let { t ->
+            for (key in t.keys()) t.optString(key).takeIfNotNull()?.let { out += it }
+        }
+        return out
+    }
+
+    /** AniList's banner for an entry — the one wide image neither Tenrai nor MAL carries. */
+    private fun aniBannerImage(malId: Int, type: String): String? {
+        val q = "query(\$id:Int){Media(idMal:\$id,type:$type){bannerImage}}"
+        val media = aniPost(q, JSONObject().put("id", malId))
+            ?.optJSONObject("data")?.optJSONObject("Media") ?: return null
+        return media.optString("bannerImage").takeIfNotNull()
+    }
+
+    /**
+     * Volume art from MangaDex.
+     *
+     * The only source that clears MAL's ceiling: the `.512.jpg` derivative renders 512x728 against
+     * MAL's 422x600 and AniList's 460x657, and a long series carries every volume of every
+     * localised edition instead of a single cover. The derivative is deliberate rather than the
+     * original upload — originals run to several megabytes each and the picker loads a whole row
+     * of them at once.
+     *
+     * Matched on title because MangaDex's index carries no MAL id. The match is exact after
+     * normalisation; a looser one answers a Berserk lookup with "Berserk Gaiden" art.
+     */
+    private fun fetchMangaCoversFromMangaDex(title: String): List<String> = try {
+        val mangaId = findMangaDexId(title)
+        if (mangaId == null) emptyList() else {
+            val url = "https://api.mangadex.org/cover".toHttpUrl().newBuilder()
+                .addQueryParameter("manga[]", mangaId)
+                .addQueryParameter("limit", "100")
+                .addQueryParameter("order[volume]", "asc")
+                .build()
+            val data = mangaDexGet(url)?.optJSONArray("data")
+            val japanese = mutableListOf<String>()
+            val other    = mutableListOf<String>()
+            if (data != null) for (i in 0 until data.length()) {
+                val attrs = data.optJSONObject(i)?.optJSONObject("attributes") ?: continue
+                val file  = attrs.optString("fileName").takeIfNotNull() ?: continue
+                // Japanese first — those are the original volume covers, and the rest are
+                // translated editions and reprints of the same art.
+                val bucket = if (attrs.optString("locale") == "ja") japanese else other
+                bucket += "https://uploads.mangadex.org/covers/$mangaId/$file.512.jpg"
+            }
+            (japanese + other).take(MANGADEX_COVER_LIMIT)
+        }
+    } catch (e: Exception) {
+        android.util.Log.w("JikanService", "MangaDex covers for \"$title\" failed", e)
+        emptyList()
+    }
+
+    private fun findMangaDexId(title: String): String? {
+        val url = "https://api.mangadex.org/manga".toHttpUrl().newBuilder()
+            .addQueryParameter("title", title)
+            .addQueryParameter("limit", "5")
+            .build()
+        val data = mangaDexGet(url)?.optJSONArray("data") ?: return null
+        val wanted = normalizeTitle(title)
+        for (i in 0 until data.length()) {
+            val entry = data.optJSONObject(i) ?: continue
+            val attrs = entry.optJSONObject("attributes") ?: continue
+            if (mangaDexTitles(attrs).any { normalizeTitle(it) == wanted }) {
+                return entry.optString("id").takeIfNotNull()
+            }
+        }
+        return null
+    }
+
+    /** Every language variant MangaDex lists for an entry, main titles and alternates alike. */
+    private fun mangaDexTitles(attrs: JSONObject): List<String> {
+        val out = mutableListOf<String>()
+        fun harvest(obj: JSONObject?) {
+            obj ?: return
+            for (key in obj.keys()) obj.optString(key).takeIfNotNull()?.let { out += it }
+        }
+        harvest(attrs.optJSONObject("title"))
+        val alternates = attrs.optJSONArray("altTitles")
+        if (alternates != null) for (i in 0 until alternates.length()) harvest(alternates.optJSONObject(i))
+        return out
+    }
+
+    private fun mangaDexGet(url: HttpUrl): JSONObject? = jsonGet(url, "MangaDex")
+
+    private fun jsonGet(url: HttpUrl, source: String, accept: String = "application/json"): JSONObject? {
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", accept)
+            .header("User-Agent", "AnimeApp/1.0 (manga metadata lookup)")
+            .build()
+        httpClient.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) {
+                android.util.Log.w("JikanService", "$source HTTP ${resp.code} for $url")
+                return null
+            }
+            return JSONObject(resp.body?.string() ?: return null)
+        }
+    }
+
+    /**
+     * MAL ids of the anime made from a manga.
+     *
+     * The `Adaptation` relation is the reliable route where it is populated — Berserk lists seven
+     * — but it frequently is not: Ajin's manga entry lists no anime at all while three Ajin anime
+     * exist. So an empty relation falls back to searching the anime namespace for the same title.
+     * The match is exact after normalisation, which is what stops a "Fire Punch" lookup from
+     * coming back with "Punch Line" and hanging unrelated art off the entry.
+     */
+    private suspend fun mangaAdaptationIds(malId: Int, title: String): List<Int> {
+        val related = runCatching {
+            api.getMangaRelations(malId).data
+                ?.flatMap { it.entry ?: emptyList() }
+                ?.filter { it.type == "anime" && it.malId > 0 }
+                ?.map { it.malId }
+                ?.distinct()
+        }.getOrNull().orEmpty()
+        if (related.isNotEmpty()) return related.take(MANGA_ADAPTATION_LIMIT)
+        if (title.isBlank()) return emptyList()
+
+        delay(TENRAI_REQUEST_SPACING_MS)
+        val wanted = normalizeTitle(title)
+        return runCatching {
+            api.searchAnime(title, 5).data
+                ?.filter { it.malId > 0 && matchesMangaTitle(wanted, it.titleEn(), it.titleJp()) }
+                ?.map { it.malId }
+                ?.distinct()
+        }.getOrNull().orEmpty().take(MANGA_ADAPTATION_LIMIT)
+    }
+
+    /**
+     * True when an anime title names the same work as [wanted].
+     *
+     * Seasons are separate MAL entries titled "Ajin Part 2" and the like, so a prefix counts — but
+     * only for titles long enough that the prefix means something. Below that a three-letter manga
+     * would swallow every anime that happens to start with the same letters.
+     */
+    private fun matchesMangaTitle(wanted: String, vararg candidates: String?): Boolean =
+        candidates.filterNotNull().map { normalizeTitle(it) }.any { candidate ->
+            candidate == wanted || (wanted.length >= 4 && candidate.startsWith(wanted))
         }
 
     private suspend fun fetchMangaCoversFromTenrai(malId: Int): List<String> {
@@ -536,13 +903,21 @@ class JikanService @Inject constructor(
         }.getOrNull() ?: emptyList()
 
         for (id in related) collect(id)
-        return out.distinct()
+        return out.distinctArt()
     }
 
+    /**
+     * Every distinct still the entry carries, largest first.
+     *
+     * `image_url` is `large_image_url` at 225x320 and the webp is the same picture again, so all
+     * three used to take a slot in the picker and one of them looked visibly soft. [distinctArt]
+     * folds them; listing the large jpg first is what makes the survivor the 422x600 copy. The
+     * smaller ones stay in the list as a fallback for entries that only publish those.
+     */
     private fun JikanImages.urls(): List<String> = listOfNotNull(
         jpg?.largeImageUrl.takeIfNotNull(),
-        jpg?.imageUrl.takeIfNotNull(),
-        webp?.largeImageUrl.takeIfNotNull()
+        webp?.largeImageUrl.takeIfNotNull(),
+        jpg?.imageUrl.takeIfNotNull()
     )
 
     private suspend fun fetchMangaCoversFromAniList(malId: Int): List<String> =
@@ -568,7 +943,7 @@ class JikanService @Inject constructor(
                     val node = related.optJSONObject(i) ?: continue
                     if (node.optString("type") == "MANGA") collect(node)
                 }
-                out.distinct()
+                out.distinctArt()
             } catch (e: Exception) {
                 android.util.Log.e("JikanService", "fetchMangaCovers($malId) failed", e)
                 emptyList()

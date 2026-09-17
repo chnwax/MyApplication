@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -42,7 +43,8 @@ class WatchlistAdapter(
         val dragHandle:    ImageView        = view.findViewById(R.id.ivDragHandle)
         val number:        TextView         = view.findViewById(R.id.tvPosition)
         val title:         TextView         = view.findViewById(R.id.tvTitle)
-        val ongoingBadge:  TextView         = view.findViewById(R.id.tvOngoingBadge)
+        val rowContent:    LinearLayout     = view.findViewById(R.id.layoutAnimeRowContent)
+        val metadata:      TextView         = view.findViewById(R.id.layoutWatchlistMetadata)
         val btnRename:     ImageView        = view.findViewById(R.id.btnRename)
         val btnDelete:     ImageView        = view.findViewById(R.id.btnDelete)
         val card:          MaterialCardView = view as MaterialCardView
@@ -59,6 +61,15 @@ class WatchlistAdapter(
             lp.marginEnd = v.resources.getDimensionPixelSize(R.dimen.space_3)
             holder.number.layoutParams = lp
         }
+        // The compact metadata field can carry three 11sp lines. The shared tier-row layout has
+        // 12dp vertical padding, which would make that field grow every watchlist card by 24dp.
+        // Let row_min_height provide the breathing room here; AnimeAdapter keeps the tier padding.
+        holder.rowContent.setPaddingRelative(
+            holder.rowContent.paddingStart,
+            0,
+            holder.rowContent.paddingEnd,
+            0
+        )
         return holder
     }
 
@@ -91,26 +102,34 @@ class WatchlistAdapter(
 
         holder.title.text = item.title
 
-        // Episode/status badge + optional MAL score
+        // One TextView means one pill and one set of padding. Three short lines still fit inside
+        // the row's normal height, while separate badges made the card grow and stole title width.
         val hasData = item.totalEpisodes != null || item.episodesAired != null || item.episodeDuration != null
-        val scoreStr = if (item.malScore != null && item.malScore > 0.0) "  ★ ${"%.2f".format(item.malScore)}" else ""
+        val scoreLabel = item.malScore
+            ?.takeIf { it > 0.0 }
+            ?.let { score -> "★ ${"%.2f".format(score)}" }
+        val metadataLines = mutableListOf<String>()
         when {
             item.isOngoing == true -> {
-                holder.ongoingBadge.text = buildEpisodeLabel(item) + scoreStr
-                holder.ongoingBadge.background = getOngoingBadge(holder.itemView.context)
-                holder.ongoingBadge.visibility = View.VISIBLE
+                metadataLines += buildEpisodeLabel(item)
+                scoreLabel?.let(metadataLines::add)
             }
             item.isOngoing == false && hasData -> {
-                holder.ongoingBadge.text = buildEpisodeLabel(item) + scoreStr
-                holder.ongoingBadge.setBackgroundResource(R.drawable.bg_badge_general)
-                holder.ongoingBadge.visibility = View.VISIBLE
+                // A finished marker describes the same status summary as the score. Keeping both
+                // on one line leaves room for AI visibility without growing the row.
+                metadataLines += listOfNotNull("✓", scoreLabel).joinToString("  ")
             }
-            scoreStr.isNotEmpty() -> {
-                holder.ongoingBadge.text = scoreStr.trim()
-                holder.ongoingBadge.setBackgroundResource(R.drawable.bg_badge_general)
-                holder.ongoingBadge.visibility = View.VISIBLE
-            }
-            else -> holder.ongoingBadge.visibility = View.GONE
+            else -> scoreLabel?.let(metadataLines::add)
+        }
+        if (item.listType == ListType.WATCHLIST && !item.isVisibleToAi) {
+            metadataLines += holder.itemView.context.getString(R.string.label_ai_ukryte)
+        }
+        holder.metadata.text = metadataLines.joinToString("\n")
+        holder.metadata.visibility = if (metadataLines.isEmpty()) View.GONE else View.VISIBLE
+        if (item.isOngoing == true) {
+            holder.metadata.background = getOngoingBadge(holder.itemView.context)
+        } else {
+            holder.metadata.setBackgroundResource(R.drawable.bg_badge_general)
         }
 
         // Rename hidden on watchlist
@@ -142,7 +161,9 @@ class WatchlistAdapter(
             ongoingStroke = Color.argb(100, Color.red(accent), Color.green(accent), Color.blue(accent))
         }
         return GradientDrawable().apply {
-            cornerRadius = ctx.resources.displayMetrics.density * 40
+            // A multi-line field needs real corners, not the 40dp capsule ends that cut through
+            // the first and last line visually.
+            cornerRadius = ctx.resources.displayMetrics.density * 12
             setColor(ongoingFill!!)
             setStroke((ctx.resources.displayMetrics.density + 0.5f).toInt(), ongoingStroke!!)
         }
@@ -159,7 +180,7 @@ class WatchlistAdapter(
             aired != null && total != null -> "▶ $aired/$total"
             aired != null                  -> "▶ $aired"
             total != null                  -> "▶ ?/$total"
-            else                           -> "▶ NA BIEŻĄCO"
+            else                           -> "▶ TRWA"
         }
     }
 

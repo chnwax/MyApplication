@@ -286,6 +286,19 @@ class AnimeViewModel @Inject constructor(
         }
     }
 
+    /** Applies one dialog's changes atomically and writes a single debounced backup. */
+    fun updateAiVisibility(updates: List<Pair<Long, Boolean>>) {
+        if (updates.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.updateAiVisibility(updates)
+            ActionHistory.add(
+                getApplication(),
+                "Zmieniono widoczność dla AI (${updates.size} pozycji)"
+            )
+            saveAutoBackup()
+        }
+    }
+
     fun refreshWatchlistOngoingStatus(
         onProgress: ((current: Int, total: Int) -> Unit)? = null,
         onDone: (() -> Unit)? = null
@@ -453,9 +466,15 @@ class AnimeViewModel @Inject constructor(
         }
     }
 
-    fun fetchCoversForAnime(malId: Int, type: ListType, onResult: (List<String>) -> Unit) {
+    /** [title] widens the manga search to MangaDex, whose index is keyed on title rather than MAL id. */
+    fun fetchCoversForAnime(
+        malId: Int,
+        type: ListType,
+        title: String = "",
+        onResult: (List<String>) -> Unit
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val urls = if (type.isMangaMedium) jikan.fetchMangaCovers(malId)
+            val urls = if (type.isMangaMedium) jikan.fetchMangaCovers(malId, title)
                        else jikan.fetchAllCoversWithMain(malId)
             withContext(Dispatchers.Main) { onResult(urls) }
         }

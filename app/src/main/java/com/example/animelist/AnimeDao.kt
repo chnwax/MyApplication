@@ -82,6 +82,14 @@ interface AnimeDao {
     @Query("UPDATE anime_items SET malScore = :malScore WHERE id = :id")
     suspend fun updateMalScore(id: Long, malScore: Double?)
 
+    @Query("UPDATE anime_items SET isVisibleToAi = :isVisibleToAi WHERE id = :id")
+    suspend fun updateAiVisibility(id: Long, isVisibleToAi: Boolean)
+
+    @Transaction
+    suspend fun updateAiVisibility(updates: List<Pair<Long, Boolean>>) {
+        updates.forEach { (id, visible) -> updateAiVisibility(id, visible) }
+    }
+
     @Transaction
     suspend fun addAnimeAtomic(type: String, item: AnimeItem, fromPosition: Int): Long {
         shiftPositionsUp(type, fromPosition)

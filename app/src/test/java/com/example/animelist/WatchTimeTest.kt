@@ -9,8 +9,7 @@ class WatchTimeTest {
         eps: Int? = null,
         dur: Int? = null,
         ongoing: Boolean? = null,
-        aired: Int? = null,
-        isSep: Boolean = false
+        aired: Int? = null
     ) = AnimeItem(
         id = 0,
         title = "Test",
@@ -19,8 +18,7 @@ class WatchTimeTest {
         totalEpisodes = eps,
         episodeDuration = dur,
         isOngoing = ongoing,
-        episodesAired = aired,
-        isSeparator = isSep
+        episodesAired = aired
     )
 
     @Test
@@ -40,17 +38,6 @@ class WatchTimeTest {
         val (h, m) = calcWatchTime(items)
         assertEquals(4, h)
         assertEquals(0, m)
-    }
-
-    @Test
-    fun `calculateTotalWatchTime - separators excluded`() {
-        val items = listOf(
-            item(eps = 12, dur = 24),
-            item(isSep = true)          // separator — no episode data, should be skipped
-        )
-        val (h, m) = calcWatchTime(items)
-        assertEquals(4, h)
-        assertEquals(48, m)
     }
 
     @Test
@@ -74,7 +61,7 @@ class WatchTimeTest {
     // Mirrors AnimeViewModel.calculateTotalWatchTime logic
     private fun calcWatchTime(items: List<AnimeItem>): Pair<Int, Int> {
         var totalMinutes = 0
-        for (item in items.filter { !it.isSeparator }) {
+        for (item in items) {
             val eps = (if (item.isOngoing == true) item.episodesAired else item.totalEpisodes)
                 ?: item.totalEpisodes ?: continue
             val dur = item.episodeDuration ?: continue

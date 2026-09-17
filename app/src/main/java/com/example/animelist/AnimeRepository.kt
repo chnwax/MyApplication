@@ -101,6 +101,9 @@ class AnimeRepository @Inject constructor(
 
     suspend fun updateMalScore(id: Long, score: Double) = dao.updateMalScore(id, score)
 
+    suspend fun updateAiVisibility(updates: List<Pair<Long, Boolean>>) =
+        dao.updateAiVisibility(updates)
+
     suspend fun addToWatchlist(title: String): Long {
         val nextPos = dao.getMaxPosition(ListType.WATCHLIST.name) + 1
         return dao.insert(

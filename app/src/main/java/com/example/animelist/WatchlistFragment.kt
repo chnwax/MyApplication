@@ -174,6 +174,8 @@ open class WatchlistFragment : Fragment() {
                     onImport = { showImportDialog() },
                     onCopy = { copyToClipboard() },
                     onCopyAll = { ListOptionsPopup.copyAllLists(requireContext(), vm) },
+                    showAiVisibility = listType == ListType.WATCHLIST,
+                    onAiVisibility = { showAiVisibilityDialog() },
                 )
             }
             v.findViewById<View>(R.id.btnSort).setOnClickListener {
@@ -422,6 +424,44 @@ open class WatchlistFragment : Fragment() {
                 .setAction("Cofnij") { vm.undoLastDelete() }
                 .show()
         }.also { it.setOnDismissListener { activeDialog = null } }
+    }
+
+    /** Checked rows are excluded from every recommendation and AI-chat prompt. */
+    private fun showAiVisibilityDialog() {
+        if (!isAdded || listType != ListType.WATCHLIST) return
+        val list = rawList.sortedBy { it.position }
+        if (list.isEmpty()) {
+            Toast.makeText(requireContext(), emptyListMessage, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val hidden = BooleanArray(list.size) { index -> !list[index].isVisibleToAi }
+        val themed = ThemeManager.themedContextForTab(requireContext(), listType)
+        activeDialog?.dismiss()
+        val dialog = MaterialAlertDialogBuilder(themed)
+            .setTitle(R.string.title_ukryj_przed_ai)
+            .setMultiChoiceItems(list.map { it.title }.toTypedArray(), hidden) { _, which, checked ->
+                hidden[which] = checked
+            }
+            .setPositiveButton(R.string.action_zapisz) { _, _ ->
+                val updates = list.mapIndexedNotNull { index, item ->
+                    val visible = !hidden[index]
+                    (item.id to visible).takeIf { visible != item.isVisibleToAi }
+                }
+                vm.updateAiVisibility(updates)
+                if (updates.isNotEmpty() && isAdded) {
+                    Toast.makeText(
+                        requireContext(),
+                        R.string.msg_widocznosc_ai_zapisana,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .setNegativeButton(R.string.action_anuluj, null)
+            .create()
+        ListOptionsPopup.applyBorderedBackground(dialog, themed)
+        dialog.setOnDismissListener { if (activeDialog === dialog) activeDialog = null }
+        activeDialog = dialog
+        dialog.show()
     }
 
     private fun showImportDialog() {

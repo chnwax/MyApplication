@@ -25,7 +25,9 @@ data class AnimeItem(
     val totalEpisodes: Int? = null,
     val episodeDuration: Int? = null,
     val tierLabel: String? = null,
-    val malScore: Double? = null
+    val malScore: Double? = null,
+    /** False means recommendation prompts and AI chat must behave as if this item did not exist. */
+    val isVisibleToAi: Boolean = true
 ) : Parcelable
 
 enum class ListType {

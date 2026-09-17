@@ -79,6 +79,87 @@
             android:layout_marginEnd="@dimen/gutter"
             android:background="@color/stroke_subtle" />
 
+        <LinearLayout
+            android:id="@+id/layoutMangaMetadata"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/gutter"
+            android:paddingTop="@dimen/space_4"
+            android:paddingEnd="@dimen/gutter"
+            android:visibility="gone">
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/CardStyle.AnimeApp.Inset"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/space_2"
+                android:layout_weight="1">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/space_3">
+
+                    <TextView
+                        android:id="@+id/tvLabelPolishEdition"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/label_wydanie_polskie"
+                        android:textAppearance="@style/TextAppearance.AnimeApp.Eyebrow" />
+
+                    <TextView
+                        android:id="@+id/tvDetailPolishEdition"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:text="@string/value_ladowanie"
+                        android:textAppearance="@style/TextAppearance.AnimeApp.Body" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/CardStyle.AnimeApp.Inset"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/space_3">
+
+                    <TextView
+                        android:id="@+id/tvLabelVolumes"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/label_liczba_tomow"
+                        android:textAppearance="@style/TextAppearance.AnimeApp.Eyebrow" />
+
+                    <TextView
+                        android:id="@+id/tvDetailVolumes"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:text="@string/value_ladowanie"
+                        android:textAppearance="@style/TextAppearance.AnimeApp.Body" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <View
+            android:id="@+id/dividerMangaMetadata"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/stroke_hairline"
+            android:layout_marginStart="@dimen/gutter"
+            android:layout_marginTop="@dimen/space_4"
+            android:layout_marginEnd="@dimen/gutter"
+            android:background="@color/stroke_subtle"
+            android:visibility="gone" />
+
         <ProgressBar
             android:id="@+id/pbDetail"
             android:layout_width="wrap_content"

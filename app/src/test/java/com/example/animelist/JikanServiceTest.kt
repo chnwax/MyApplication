@@ -52,4 +52,40 @@ class JikanServiceTest {
     fun `parseDurationMinutes - zero result returns 0`() {
         assertEquals(0, service.parseDurationMinutes("0 min"))
     }
+
+    @Test
+    fun `parseTanukiPolishEdition - detects Polish release`() {
+        val html = """<div class="sitem">Wydanie oryginalne: 1989-</div>
+            <div class="sitem">Wydanie polskie: 2014-</div>"""
+
+        assertEquals(PolishEditionStatus.AVAILABLE, service.parseTanukiPolishEdition(html))
+    }
+
+    @Test
+    fun `parseTanukiPolishEdition - known title without Polish release`() {
+        val html = """<div class="sitem">Wydanie oryginalne: 2015-2018</div>
+            <div class="sitem">Liczba tomów: 2</div>"""
+
+        assertEquals(PolishEditionStatus.UNAVAILABLE, service.parseTanukiPolishEdition(html))
+    }
+
+    @Test
+    fun `parseTanukiPolishEdition - unrelated page stays unknown`() {
+        assertEquals(
+            PolishEditionStatus.UNKNOWN,
+            service.parseTanukiPolishEdition("<html><title>404</title></html>")
+        )
+    }
+
+    @Test
+    fun `findTanukiMangaPath - prefers exact title`() {
+        val html = """
+            <table class="animelist strippedlist"><tbody>
+              <tr><td><a href="/strony/manga/201-berserk">Berserk</a></td></tr>
+              <tr><td><a href="/strony/manga/5577-berserk-prototype">Berserk Prototype</a></td></tr>
+            </tbody></table>
+        """.trimIndent()
+
+        assertEquals("/strony/manga/201-berserk", service.findTanukiMangaPath(html, "Berserk"))
+    }
 }

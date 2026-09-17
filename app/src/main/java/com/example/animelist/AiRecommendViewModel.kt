@@ -25,13 +25,14 @@ class AiRecommendViewModel @Inject constructor(
 ) : ViewModel() {
 
     val isLoading    = MutableLiveData(false)
-    val result       = MutableLiveData<Result<List<Pair<String, String>>>?>(null)
+    val result       = MutableLiveData<Result<List<AiRecommendation>>?>(null)
     val isChatLoading = MutableLiveData(false)
     val chatResult   = MutableLiveData<Result<String>?>(null)
 
     var sourceMode       = SourceMode.BOTH
     var targetMedium     = TargetMedium.ANIME
     var includeWatchlist = true
+    var includeReadlist  = true
     var aiProvider       = AiProvider.GROQ
 
     fun recommend(
@@ -42,14 +43,15 @@ class AiRecommendViewModel @Inject constructor(
         romanceItems: List<AnimeItem>,
         mangaItems: List<AnimeItem>,
         watchlistItems: List<AnimeItem>,
+        readlistItems: List<AnimeItem>,
         customTemplate: String?
     ) {
         isLoading.value = true
         result.value = null
         viewModelScope.launch {
             val prompt = repo.buildPrompt(
-                generalItems, romanceItems, mangaItems, watchlistItems,
-                sourceMode, targetMedium, includeWatchlist, count, customTemplate
+                generalItems, romanceItems, mangaItems, watchlistItems, readlistItems,
+                sourceMode, targetMedium, includeWatchlist, includeReadlist, count, customTemplate
             )
             val raw = when {
                 !groqKey.isNullOrBlank()   -> repo.callGroq(groqKey, prompt)
@@ -68,14 +70,15 @@ class AiRecommendViewModel @Inject constructor(
         generalItems: List<AnimeItem>,
         romanceItems: List<AnimeItem>,
         mangaItems: List<AnimeItem>,
-        watchlistItems: List<AnimeItem>
+        watchlistItems: List<AnimeItem>,
+        readlistItems: List<AnimeItem>
     ) {
         isChatLoading.value = true
         chatResult.value = null
         viewModelScope.launch {
             val prompt = repo.buildChatPrompt(
-                question, generalItems, romanceItems, mangaItems, watchlistItems,
-                sourceMode, targetMedium, includeWatchlist
+                question, generalItems, romanceItems, mangaItems, watchlistItems, readlistItems,
+                sourceMode, targetMedium, includeWatchlist, includeReadlist
             )
             val raw = when {
                 !groqKey.isNullOrBlank()   -> repo.callGroq(groqKey, prompt)

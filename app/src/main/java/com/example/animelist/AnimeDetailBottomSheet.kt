@@ -92,6 +92,8 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
         binding.viewHeaderAccent.backgroundTintList = android.content.res.ColorStateList.valueOf(accentColor)
         binding.tvLabelSynopsis.setTextColor(accentColor)
         binding.tvLabelStreaming.setTextColor(accentColor)
+        binding.tvLabelPolishEdition.setTextColor(accentColor)
+        binding.tvLabelVolumes.setTextColor(accentColor)
 
         if (item.malScore != null && item.malScore > 0.0) {
             binding.tvDetailScore.text = "★ ${"%.2f".format(item.malScore)}"
@@ -101,6 +103,8 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
         // "Gdzie oglądać" is meaningless for a manga, and an empty section reads as a failed fetch.
         val isManga = item.listType.isMangaMedium
         if (isManga) {
+            binding.layoutMangaMetadata.visibility = View.VISIBLE
+            binding.dividerMangaMetadata.visibility = View.VISIBLE
             binding.dividerSynopsisStreaming.visibility = View.GONE
             binding.tvLabelStreaming.visibility = View.GONE
             binding.streamingContainer.visibility = View.GONE
@@ -111,7 +115,15 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
             binding.tvDetailSynopsis.text = "Brak danych MAL"
             binding.tvDetailSynopsis.visibility = View.VISIBLE
             binding.dividerSynopsisStreaming.visibility = View.GONE
-            if (!isManga) binding.tvDetailNoStreaming.visibility = View.VISIBLE
+            if (isManga) {
+                binding.tvDetailVolumes.setText(R.string.value_brak_danych)
+                lifecycleScope.launch {
+                    val status = jikan.fetchPolishEditionStatus(item.title)
+                    if (_binding != null && isAdded) showPolishEdition(status)
+                }
+            } else {
+                binding.tvDetailNoStreaming.visibility = View.VISIBLE
+            }
             return
         }
 
@@ -122,16 +134,27 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
                 withTimeout(15_000L) {
                     // A manga's MAL id means nothing to the anime endpoints, so the medium picks
                     // the route. Manga has no streaming sites at all — that section stays hidden.
-                    val synopsisAndScoreDeferred = async(Dispatchers.IO) {
-                        if (isManga) jikan.fetchMangaSynopsisAndScore(malId)
-                        else jikan.fetchSynopsisAndScore(malId)
+                    val detailsDeferred = async(Dispatchers.IO) {
+                        if (isManga) {
+                            jikan.fetchMangaDetails(malId)
+                        } else {
+                            val (synopsis, score) = jikan.fetchSynopsisAndScore(malId)
+                            MangaDetails(synopsis, score, null)
+                        }
                     }
                     val sitesDeferred = async(Dispatchers.IO) {
                         if (isManga) emptyList() else jikan.fetchStreamingSites(malId)
                     }
+                    val polishEditionDeferred = async(Dispatchers.IO) {
+                        if (isManga) jikan.fetchPolishEditionStatus(item.title)
+                        else PolishEditionStatus.UNKNOWN
+                    }
 
-                    val (synopsis, fetchedScore) = synopsisAndScoreDeferred.await()
-                    val sites                    = sitesDeferred.await()
+                    val details       = detailsDeferred.await()
+                    val sites         = sitesDeferred.await()
+                    val polishEdition = polishEditionDeferred.await()
+                    val synopsis      = details.synopsis
+                    val fetchedScore  = details.score
 
                     if (fetchedScore != null && item.malScore == null) {
                         vm.updateMalScore(item.id, fetchedScore)
@@ -144,6 +167,12 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
                     if (_binding == null || !isAdded) return@withTimeout
 
                     binding.pbDetail.visibility = View.GONE
+
+                    if (isManga) {
+                        binding.tvDetailVolumes.text = details.volumes?.toString()
+                            ?: getString(R.string.value_brak_danych)
+                        showPolishEdition(polishEdition)
+                    }
 
                     binding.tvDetailSynopsis.text = when {
                         synopsis == null   -> "Błąd połączenia"
@@ -176,8 +205,21 @@ class AnimeDetailBottomSheet : BottomSheetDialogFragment() {
                 binding.pbDetail.visibility = View.GONE
                 binding.tvDetailSynopsis.text = "Przekroczono czas połączenia"
                 binding.tvDetailSynopsis.visibility = View.VISIBLE
-                binding.tvDetailNoStreaming.visibility = View.VISIBLE
+                if (isManga) {
+                    binding.tvDetailVolumes.setText(R.string.value_brak_danych)
+                    showPolishEdition(PolishEditionStatus.UNKNOWN)
+                } else {
+                    binding.tvDetailNoStreaming.visibility = View.VISIBLE
+                }
             }
+        }
+    }
+
+    private fun showPolishEdition(status: PolishEditionStatus) {
+        binding.tvDetailPolishEdition.text = when (status) {
+            PolishEditionStatus.AVAILABLE   -> "Tak"
+            PolishEditionStatus.UNAVAILABLE -> "Nie"
+            PolishEditionStatus.UNKNOWN     -> getString(R.string.value_brak_danych)
         }
     }
 

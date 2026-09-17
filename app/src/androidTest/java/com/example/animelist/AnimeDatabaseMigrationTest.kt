@@ -1,5 +1,7 @@
 package com.example.animelist
 
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -131,6 +133,68 @@ class AnimeDatabaseMigrationTest {
         sepCursor.moveToFirst()
         assert(sepCursor.getInt(0) == 1) { "Expected 1 separator, got ${sepCursor.getInt(0)}" }
         sepCursor.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate11To12PreservesRowsAsVisibleToAi() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbName = "migration-11-12"
+        context.deleteDatabase(dbName)
+        val dbFile = context.getDatabasePath(dbName).also { it.parentFile?.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->
+            db.execSQL("""
+                CREATE TABLE anime_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    title TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    listType TEXT NOT NULL,
+                    backdropUrl TEXT,
+                    malId INTEGER,
+                    imageOffsetX REAL NOT NULL DEFAULT 0.5,
+                    imageOffsetY REAL NOT NULL DEFAULT 0.5,
+                    localImagePath TEXT,
+                    isOngoing INTEGER,
+                    titleEn TEXT,
+                    titleJp TEXT,
+                    episodesAired INTEGER,
+                    totalEpisodes INTEGER,
+                    episodeDuration INTEGER,
+                    tierLabel TEXT,
+                    malScore REAL
+                )
+            """.trimIndent())
+            db.execSQL("""
+                CREATE TABLE tier_separators (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    listType TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    label TEXT NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL(
+                "INSERT INTO anime_items " +
+                    "(title, position, listType, imageOffsetX, imageOffsetY) " +
+                    "VALUES ('Test', 1, 'WATCHLIST', 0.5, 0.5)"
+            )
+            db.version = 11
+        }
+        val migrated = Room.databaseBuilder(context, AnimeDatabase::class.java, dbName)
+            .addMigrations(*AnimeDatabase.ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val cursor = migrated.openHelper.writableDatabase.query(
+                "SELECT isVisibleToAi FROM anime_items WHERE title = 'Test'"
+            )
+            cursor.use {
+                it.moveToFirst()
+                assert(it.getInt(0) == 1) { "Existing rows must remain visible to AI" }
+            }
+        } finally {
+            migrated.close()
+            context.deleteDatabase(dbName)
+        }
     }
 
     @Test

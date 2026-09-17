@@ -32,6 +32,7 @@
         android:background="@drawable/bg_glass_overlay" />
 
     <LinearLayout
+        android:id="@+id/layoutAnimeRowContent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -96,18 +97,27 @@
             android:gravity="start|center_vertical"
             android:textAppearance="@style/TextAppearance.AnimeApp.RowTitle" />
 
-        <!-- Ongoing / episode badge -->
+        <!--
+            Watchlist-only metadata. One compact field owns all facts, separated by newlines. This
+            avoids the padding and gaps of several nested pills, so even three facts fit inside the
+            row's normal 56dp rhythm and the title keeps the flexible width. AnimeAdapter never
+            reveals this view, so the shared tier-list layout is unchanged.
+        -->
         <TextView
-            android:id="@+id/tvOngoingBadge"
+            android:id="@+id/layoutWatchlistMetadata"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/space_2"
-            android:background="@drawable/bg_badge_ongoing"
-            android:paddingStart="@dimen/space_2"
-            android:paddingTop="4dp"
-            android:paddingEnd="@dimen/space_2"
-            android:paddingBottom="4dp"
-            android:text="@string/label_na_biezaco"
+            android:background="@drawable/bg_badge_general"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.06"
+            android:maxLines="3"
+            android:paddingStart="6dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="3dp"
+            android:textAlignment="center"
             android:textAppearance="@style/TextAppearance.AnimeApp.Eyebrow"
             android:textColor="?attr/colorSecondary"
             android:visibility="gone" />

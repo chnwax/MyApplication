@@ -21,7 +21,7 @@
     <!-- AI prompts settings -->
     <string name="label_wlasne_prompty">Własne prompty AI</string>
     <string name="msg_prompty_desc">Własne prompty zastępują domyślne instrukcje wysyłane do AI. W treści możesz używać zmiennych:</string>
-    <string name="msg_prompty_vars">{TIER_LISTS} — wkleja dane tier list\n{WATCHLIST} — wkleja watchlistę\n{COUNT} — liczba rekomendacji</string>
+    <string name="msg_prompty_vars">{TIER_LISTS} — wkleja dane tier list\n{WATCHLIST} — wkleja watchlistę\n{READLIST} — wkleja readlistę\n{COUNT} — liczba rekomendacji</string>
     <string name="msg_prompty_format">Odpowiedź AI MUSI być w formacie JSON:\n[{rank:1,title:…,reason:…}]</string>
     <string name="action_dodaj_prompt">Dodaj nowy prompt</string>
 
@@ -33,6 +33,10 @@
     <string name="menu_import">Import</string>
     <string name="menu_kopiuj_liste">Kopiuj listę</string>
     <string name="menu_kopiuj_wszystkie">Kopiuj wszystkie listy</string>
+    <string name="menu_widocznosc_ai">Widoczność dla AI</string>
+    <string name="title_ukryj_przed_ai">Ukryj przed AI</string>
+    <string name="label_ai_ukryte">AI UKRYTE</string>
+    <string name="msg_widocznosc_ai_zapisana">Zapisano widoczność dla AI</string>
 
     <!-- Row long-press menu -->
     <string name="menu_zmien_nazwe">Zmień nazwę</string>
@@ -41,6 +45,10 @@
 
     <!-- Detail bottom sheet -->
     <string name="label_opis">Opis</string>
+    <string name="label_wydanie_polskie">WYDANIE POLSKIE</string>
+    <string name="label_liczba_tomow">LICZBA TOMÓW</string>
+    <string name="value_ladowanie">Ładowanie…</string>
+    <string name="value_brak_danych">Brak danych</string>
     <string name="label_gdzie_ogladac">Gdzie oglądać</string>
     <string name="msg_brak_streaming">Brak informacji o streamingu</string>
 
@@ -66,7 +74,7 @@
     <string name="label_ai_section">AI</string>
     <string name="cd_back">Wróć</string>
     <string name="title_rekomendacje">Rekomendacje</string>
-    <string name="subtitle_ai_desc">Wyślij swoje tier listy i watchlistę do AI — dostaniesz spersonalizowane rekomendacje co obejrzeć jako następne.</string>
+    <string name="subtitle_ai_desc">Wyślij swoje tier listy, watchlistę lub readlistę do AI — dostaniesz spersonalizowane rekomendacje.</string>
     <string name="label_klucz_api">KLUCZ API</string>
     <string name="label_klucz_api_gemini">Klucz API Gemini</string>
     <string name="msg_gemini_info">Gemini jest darmowe. Wejdź na aistudio.google.com → Get API Key. Klucz jest zapisany lokalnie tylko na Twoim urządzeniu.</string>
@@ -77,7 +85,7 @@
     <string name="hint_gemini_key">AIza…</string>
     <string name="hint_groq_key">gsk_…</string>
     <string name="label_klucz_api_groq">Klucz API Groq</string>
-    <string name="msg_groq_info">Groq jest darmowy bez karty. Wejdź na console.groq.com → API Keys. Używany do rekomendacji i tłumaczeń.</string>
+    <string name="msg_groq_info">Groq jest darmowy bez karty. Wejdź na console.groq.com → API Keys. Używany do rekomendacji AI.</string>
     <string name="action_zapisz_klucze">Zapisz klucze</string>
 
     <!-- AI screen — modes, provider, source -->
@@ -94,6 +102,8 @@
     <string name="action_target_manga">Mangi</string>
     <string name="label_uwzglednij_watchliste">Uwzględnij watchlistę</string>
     <string name="msg_watchlist_mode_hint">Poleca z listy do obejrzenia</string>
+    <string name="label_uwzglednij_readliste">Uwzględnij readlistę</string>
+    <string name="msg_readlist_mode_hint">Poleca z listy do przeczytania</string>
     <string name="label_prompt">Prompt</string>
     <string name="label_twoje_pytanie">Twoje pytanie</string>
     <string name="hint_chat_question">np. Jakie anime akcji mają klimat podobny do AoT?</string>
@@ -123,6 +133,7 @@
     <string name="title_usunac_z_listy">Usunąć z listy?</string>
     <string name="msg_usuniecie_cofniesz">Zaraz po usunięciu pojawi się przycisk „Cofnij”.</string>
     <string name="action_anuluj">Anuluj</string>
+    <string name="action_zapisz">Zapisz</string>
     <string name="label_separator">SEPARATOR</string>
     <string name="title_usunac_separator">Usunąć separator?</string>
     <string name="cd_przewin_na_koniec">Przewiń na koniec listy</string>

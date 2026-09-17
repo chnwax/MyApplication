@@ -414,6 +414,7 @@
                             android:background="@color/stroke_subtle" />
 
                         <LinearLayout
+                            android:id="@+id/layoutWatchlistOption"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:baselineAligned="false"
@@ -445,6 +446,47 @@
 
                             <com.google.android.material.materialswitch.MaterialSwitch
                                 android:id="@+id/switchWatchlist"
+                                style="@style/Switch.AnimeApp"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="@dimen/space_3"
+                                android:checked="true" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/layoutReadlistOption"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:baselineAligned="false"
+                            android:gravity="center_vertical"
+                            android:minHeight="@dimen/row_min_height"
+                            android:orientation="horizontal"
+                            android:visibility="gone">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/label_uwzglednij_readliste"
+                                    android:textAppearance="@style/TextAppearance.AnimeApp.Body" />
+
+                                <TextView
+                                    android:id="@+id/tvReadlistModeHint"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="@dimen/space_1"
+                                    android:text="@string/msg_readlist_mode_hint"
+                                    android:textAppearance="@style/TextAppearance.AnimeApp.Caption"
+                                    android:textColor="@color/text_hint" />
+                            </LinearLayout>
+
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switchReadlist"
                                 style="@style/Switch.AnimeApp"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"

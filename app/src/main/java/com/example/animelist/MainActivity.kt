@@ -1,6 +1,6 @@
 package com.example.animelist
 
-import android.os.Bundle
+import                android.os.Bundle
 import android.view.View
 import androidx.activity.addCallback
 import androidx.activity.viewModels

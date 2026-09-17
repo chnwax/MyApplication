@@ -37,6 +37,12 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
     private var coverItems:   List<AnimeItem> = emptyList()
     private var coverUrls:    List<String>    = emptyList()
     private var selectedCoverUrl: String?     = null
+
+    // The entry the rendered cover row was fetched for. Six LiveData observers funnel into
+    // refreshCoverSpinner, so every DB write anywhere in the app re-enters it — including the
+    // background backdrop fetch, which writes repeatedly. Without this the row was torn down a
+    // second after it appeared and the picker looked like it had found nothing.
+    private var coverUrlsForItem: AnimeItem? = null
     private lateinit var coverSpinnerAdapter: ArrayAdapter<String>
 
     private var offsetItems:  List<AnimeItem> = emptyList()
@@ -212,16 +218,35 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
     private fun refreshCoverSpinner() {
         if (_binding == null) return
         val type   = selectedType(binding.spinnerListTypeCover)
+        // Rebuilding the adapter drops the spinner back to position 0, so the entry the user
+        // picked has to be put back by id — its position moves whenever the list reorders.
+        val selectedId = coverItems.getOrNull(binding.spinnerAnimeItemCover.selectedItemPosition)?.id
         coverItems = itemsFor(type)
         val ranks  = viewModel.computeAnimeRanks(type)
         val labels = coverItems.map { "#${ranks[it.id] ?: it.position} ${it.title}" }
         coverSpinnerAdapter.clear()
         coverSpinnerAdapter.addAll(labels)
-        selectedCoverUrl = null
-        binding.hsvCovers.visibility        = View.GONE
-        binding.layoutApplyCover.visibility = View.GONE
-        binding.llCoverThumbnails.removeAllViews()
+
+        val restored = coverItems.indexOfFirst { it.id == selectedId }
+        if (restored >= 0) binding.spinnerAnimeItemCover.setSelection(restored, false)
+
+        // Keep a fetched row alive as long as it still belongs to the selected entry. This runs on
+        // every list emission, so clearing unconditionally threw away covers the user was in the
+        // middle of choosing from.
+        if (coverUrlsForItem == null || coverItems.getOrNull(restored)?.id != coverUrlsForItem?.id) {
+            clearCoverRow()
+        }
         tryApplyPreselect()  // cover list now ready — apply a pending double-tap preselect
+    }
+
+    private fun clearCoverRow() {
+        val b = _binding ?: return
+        selectedCoverUrl = null
+        coverUrls        = emptyList()
+        coverUrlsForItem = null
+        b.hsvCovers.visibility        = View.GONE
+        b.layoutApplyCover.visibility = View.GONE
+        b.llCoverThumbnails.removeAllViews()
     }
 
     private fun loadCropEditor(item: AnimeItem?) {
@@ -273,23 +298,25 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
         val malId = item.malId ?: run {
             snack("Ta pozycja nie ma ustawionego MAL ID — ustaw go w zakładce Anime"); return
         }
-        binding.progressCovers.visibility   = View.VISIBLE
-        binding.hsvCovers.visibility        = View.GONE
-        binding.layoutApplyCover.visibility = View.GONE
-        binding.llCoverThumbnails.removeAllViews()
-        selectedCoverUrl = null
+        clearCoverRow()
+        binding.progressCovers.visibility = View.VISIBLE
         binding.tvCoverHint.text = "Pobieranie okładek..."
 
-        viewModel.fetchCoversForAnime(malId, item.listType) { urls ->
+        viewModel.fetchCoversForAnime(malId, item.listType, item.title) { urls ->
             if (_binding == null) return@fetchCoversForAnime
             binding.progressCovers.visibility = View.GONE
-            coverUrls = urls
-            if (urls.isEmpty()) {
+            // The artwork the entry is already using belongs in its own picker. It is fetched by a
+            // different route than the picker's, so it was missing from the row — leaving no way to
+            // get back to it after trying something else.
+            val current = item.backdropUrl?.takeIf { it.isNotBlank() }
+            coverUrls = (listOfNotNull(current) + urls).distinct()
+            coverUrlsForItem = item
+            if (coverUrls.isEmpty()) {
                 snack("Brak okładek dla tej pozycji")
                 binding.tvCoverHint.text = "Nie znaleziono okładek."
                 return@fetchCoversForAnime
             }
-            binding.tvCoverHint.text = "Znaleziono ${urls.size} okładek — dotknij aby wybrać:"
+            binding.tvCoverHint.text = "Znaleziono ${coverUrls.size} okładek — dotknij aby wybrać:"
             binding.hsvCovers.visibility = View.VISIBLE
 
             val density = resources.displayMetrics.density
@@ -297,7 +324,7 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
             val thumbH = (110 * density).toInt()
             val margin = (6 * density).toInt()
 
-            urls.forEachIndexed { index, url ->
+            coverUrls.forEachIndexed { index, url ->
                 val imageView = android.widget.ImageView(requireContext()).apply {
                     layoutParams = android.widget.LinearLayout.LayoutParams(thumbW, thumbH).apply {
                         setMargins(if (index == 0) 0 else margin, 0, 0, 0)
