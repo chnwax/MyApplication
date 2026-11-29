@@ -8,6 +8,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,10 +21,21 @@ data class AiRecommendation(
     val polishEdition: String? = null
 )
 
+internal class AiApiException(
+    val statusCode: Int,
+    message: String
+) : Exception(message)
+
+internal fun Throwable.isTransientAiFailure(): Boolean =
+    this is IOException || (this is AiApiException && (statusCode == 429 || statusCode in 500..599))
+
 @Singleton
 class AiRepository @Inject constructor() {
 
     companion object {
+        internal const val GROQ_MODEL = "openai/gpt-oss-120b"
+        internal const val GEMINI_MODEL = "gemini-3.8-flash"
+
         val BUILTIN_PROMPTS: List<Pair<String, String>> = listOf(
             "Akcja / animacje" to """
 Jesteś ekspertem od anime.
@@ -82,13 +94,29 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
 
     private val jsonType = "application/json".toMediaType()
 
-    suspend fun callGroq(apiKey: String, prompt: String, model: String = "openai/gpt-oss-120b"): Result<String> =
-        withContext(Dispatchers.IO) { runCatching { doGroq(apiKey, prompt, model) } }
+    suspend fun callGroq(
+        apiKey: String,
+        prompt: String,
+        structuredFor: TargetMedium? = null,
+        model: String = GROQ_MODEL
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching { doGroq(apiKey, prompt, structuredFor, model) }
+    }
 
-    suspend fun callGemini(apiKey: String, prompt: String): Result<String> =
-        withContext(Dispatchers.IO) { runCatching { doGemini(apiKey, prompt) } }
+    suspend fun callGemini(
+        apiKey: String,
+        prompt: String,
+        structuredFor: TargetMedium? = null
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching { doGemini(apiKey, prompt, structuredFor) }
+    }
 
-    private fun doGroq(apiKey: String, prompt: String, model: String): String {
+    private fun doGroq(
+        apiKey: String,
+        prompt: String,
+        structuredFor: TargetMedium?,
+        model: String
+    ): String {
         val body = JSONObject().apply {
             put("model", model)
             put("messages", JSONArray().put(JSONObject().apply {
@@ -97,6 +125,16 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
             }))
             put("temperature", 0.7)
             put("max_tokens", 3500)
+            if (structuredFor != null) {
+                put("response_format", JSONObject().apply {
+                    put("type", "json_schema")
+                    put("json_schema", JSONObject().apply {
+                        put("name", "recommendations")
+                        put("strict", true)
+                        put("schema", recommendationSchema(structuredFor))
+                    })
+                })
+            }
         }.toString()
 
         val request = Request.Builder()
@@ -110,7 +148,7 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
                 val err = response.body?.string() ?: ""
                 val msg = runCatching { JSONObject(err).getJSONObject("error").getString("message") }
                     .getOrElse { err.take(300) }
-                throw Exception("Groq HTTP ${response.code}: $msg")
+                throw AiApiException(response.code, "Groq HTTP ${response.code}: $msg")
             }
             return JSONObject(response.body?.string() ?: throw Exception("Empty response body"))
                 .getJSONArray("choices").getJSONObject(0)
@@ -119,43 +157,98 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
         }
     }
 
-    private fun doGemini(apiKey: String, prompt: String): String {
+    private fun doGemini(apiKey: String, prompt: String, structuredFor: TargetMedium?): String {
         val body = JSONObject().apply {
             put("contents", JSONArray().put(JSONObject().apply {
                 put("parts", JSONArray().put(JSONObject().apply { put("text", prompt) }))
             }))
             put("generationConfig", JSONObject().apply {
-                put("temperature", 0.7)
                 put("maxOutputTokens", 8192)
+                if (structuredFor != null) {
+                    put("responseFormat", JSONObject().apply {
+                        put("text", JSONObject().apply {
+                            put("mimeType", "APPLICATION_JSON")
+                            put("schema", recommendationSchema(structuredFor))
+                        })
+                    })
+                }
             })
         }.toString()
 
         val request = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent")
+            .url("https://generativelanguage.googleapis.com/v1beta/models/$GEMINI_MODEL:generateContent")
             .header("x-goog-api-key", apiKey)
             .post(body.toRequestBody(jsonType))
             .build()
 
         // Gemini commonly returns 503 (overloaded) / 429 (rate) transiently — retry with backoff.
         var lastErr = ""
+        var lastCode = 503
         repeat(3) { attempt ->
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    return JSONObject(response.body?.string() ?: throw Exception("Empty response body"))
+                    val parts = JSONObject(response.body?.string() ?: throw Exception("Empty response body"))
                         .getJSONArray("candidates").getJSONObject(0)
-                        .getJSONObject("content").getJSONArray("parts").getJSONObject(0)
-                        .getString("text")
-                        .stripMarkdown()
+                        .getJSONObject("content").getJSONArray("parts")
+                    val text = buildString {
+                        for (i in 0 until parts.length()) {
+                            val part = parts.getJSONObject(i)
+                            if (!part.optBoolean("thought", false) && part.has("text")) {
+                                append(part.getString("text"))
+                            }
+                        }
+                    }
+                    if (text.isBlank()) throw Exception("Gemini returned no text")
+                    return text.stripMarkdown()
                 }
                 val err = response.body?.string() ?: ""
+                lastCode = response.code
                 lastErr = runCatching { JSONObject(err).getJSONObject("error").getString("message") }
                     .getOrElse { err.take(300) }
-                val retryable = response.code == 503 || response.code == 429 || response.code == 500
-                if (!retryable) throw Exception("HTTP ${response.code}: $lastErr")
+                val retryable = response.code == 429 || response.code in 500..599
+                if (!retryable) {
+                    throw AiApiException(response.code, "Gemini HTTP ${response.code}: $lastErr")
+                }
             }
             if (attempt < 2) Thread.sleep(1500L * (attempt + 1))  // 1.5s, 3s
         }
-        throw Exception("Gemini przeciążony (503) — spróbuj ponownie za chwilę. $lastErr")
+        throw AiApiException(
+            lastCode,
+            "Gemini chwilowo niedostępny (HTTP $lastCode) — spróbuj ponownie za chwilę. $lastErr"
+        )
+    }
+
+    private fun recommendationSchema(targetMedium: TargetMedium): JSONObject {
+        val properties = JSONObject().apply {
+            put("rank", JSONObject().put("type", "integer").put("minimum", 1))
+            put("title", JSONObject().put("type", "string"))
+            put("reason", JSONObject().put("type", "string"))
+            if (targetMedium == TargetMedium.MANGA) {
+                put("volumes", JSONObject().put("type", "string"))
+                put("polishEdition", JSONObject().put("type", "string"))
+            }
+        }
+        val required = JSONArray().put("rank").put("title").put("reason").apply {
+            if (targetMedium == TargetMedium.MANGA) {
+                put("volumes")
+                put("polishEdition")
+            }
+        }
+        val itemSchema = JSONObject().apply {
+            put("type", "object")
+            put("properties", properties)
+            put("required", required)
+            put("additionalProperties", false)
+        }
+        return JSONObject().apply {
+            put("type", "object")
+            put("properties", JSONObject().put(
+                "recommendations",
+                JSONObject().put("type", "array").put("items", itemSchema)
+            ))
+            put("required", JSONArray().put("recommendations"))
+            put("additionalProperties", false)
+        }
     }
 
     private fun String.stripMarkdown() =
@@ -217,6 +310,12 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
 
         fun appendList(label: String, items: List<AnimeItem>) {
             appendLine("=== $label ===")
+            if (items.any { it.enjoymentRating != null }) {
+                appendLine(EnjoymentRating.EXPLANATION)
+            }
+            if (items.any { !it.opinionNote.isNullOrBlank() }) {
+                appendLine(OpinionNotes.AI_EXPLANATION)
+            }
             var counter = 1
             val byTier = items.sortedBy { it.position }
                 .groupBy { it.tierLabel?.uppercase() ?: "Bez tieru" }
@@ -224,7 +323,10 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
                 val group = byTier[tier] ?: return@forEach
                 if (group.isNotEmpty()) {
                     appendLine("[$tier]")
-                    group.forEach { item -> appendLine("${counter++}. ${item.title}") }
+                    group.forEach { item ->
+                        appendLine("${counter++}. ${item.title}${EnjoymentRating.suffix(item)}")
+                        OpinionNotes.appendForAi(this, item)
+                    }
                 }
             }
             appendLine()
@@ -365,9 +467,9 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
 
     private fun resultSchema(targetMedium: TargetMedium, titleLabel: String): String =
         if (targetMedium == TargetMedium.MANGA) {
-            """[{"rank":1,"title":"$titleLabel","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu","volumes":"42+","polishEdition":"Tak"},{"rank":2,"title":"...","reason":"...","volumes":"Nie wiadomo","polishEdition":"Nie / Tak / Nie wiadomo"}]"""
+            """{"recommendations":[{"rank":1,"title":"$titleLabel","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu","volumes":"42+","polishEdition":"Tak"},{"rank":2,"title":"...","reason":"...","volumes":"Nie wiadomo","polishEdition":"Nie / Tak / Nie wiadomo"}]}"""
         } else {
-            """[{"rank":1,"title":"$titleLabel","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu"},{"rank":2,"title":"...","reason":"..."}]"""
+            """{"recommendations":[{"rank":1,"title":"$titleLabel","reason":"Powód po polsku — 2-3 zdania dlaczego pasuje do gustu"},{"rank":2,"title":"...","reason":"..."}]}"""
         }
 
     fun buildChatPrompt(
@@ -402,7 +504,12 @@ Na podstawie gustu użytkownika wynikającego z tier list, zaproponuj TOP {COUNT
     }
 
     fun parseResults(json: String): List<AiRecommendation> {
-        val arr = JSONArray(json)
+        val normalized = json.trim()
+        val arr = if (normalized.startsWith("[")) {
+            JSONArray(normalized) // Backward compatibility with responses generated before JSON Schema.
+        } else {
+            JSONObject(normalized).getJSONArray("recommendations")
+        }
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             AiRecommendation(

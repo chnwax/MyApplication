@@ -23,7 +23,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
 
 /**
  * Shared base for TierListFragment and RomanceListFragment.
@@ -126,6 +126,7 @@ abstract class BaseListFragment : Fragment() {
     private fun setupAdapter() {
         animeAdapter = AnimeAdapter(
             isRomance              = isRomance,
+            listType               = listType,
             onOrderChanged         = { anime, seps -> vm.reorderList(listType, anime, seps) },
             onItemDeleted          = { item -> vm.removeAnime(listType, item.id) },
             onSeparatorDeleted     = { sep  -> vm.removeSeparator(listType, sep.id) },
@@ -134,7 +135,9 @@ abstract class BaseListFragment : Fragment() {
             onHistoryMove          = { item, from, to -> vm.logMove(listType, item.title, from, to) },
             onShowDeleteDialog     = { item, onConfirm -> showDeleteDialog(item, onConfirm) },
             onSeparatorDeleteDialog = { sep, onConfirm -> showSeparatorDeleteDialog(sep, onConfirm) },
-            onTierLabelChanged     = { item, tier -> vm.updateTierLabel(item, tier) }
+            onTierLabelChanged     = { item, tier -> vm.updateTierLabel(item, tier) },
+            onEnjoymentRatingRequested = { item -> showEnjoymentRatingDialog(item) },
+            onOpinionNoteRequested = { item -> showOpinionNoteDialog(item) },
         ).also { it.topLimit = readBackdropLimit() }
     }
 
@@ -155,6 +158,11 @@ abstract class BaseListFragment : Fragment() {
             // hands initial focus to the first row and scrolls it fully into view, so the list opens
             // already past its own header and the user has to scroll back up.
             descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            // With descendants blocked the RecyclerView itself is what takes focus, and the moment
+            // the window leaves touch mode (a Back gesture, any hardware/IME key) Android paints its
+            // default focus highlight — a 12 % white veil — over the whole list. It stayed until
+            // the list lost focus (switching tier list), which read as the screen "fogging over".
+            defaultFocusHighlightEnabled = false
             adapter = concatAdapter
             itemAnimator = null
             setItemViewCacheSize(20)
@@ -186,6 +194,9 @@ abstract class BaseListFragment : Fragment() {
      */
     private fun syncScrollTopBtn() {
         val mainActivity = activity as? MainActivity ?: return
+        // Both sides of a flip are resumed together, but only one is on screen. Without this the
+        // hidden side (resumed last) decided whether the button shows and which list it scrolls.
+        if (!rv().isShown) return
         val scrollY = rv().computeVerticalScrollOffset()
         if (scrollY <= 0) suppressShowBtn = false  // reached top, allow show again
         when {
@@ -221,10 +232,20 @@ abstract class BaseListFragment : Fragment() {
         val list = listLiveData.value ?: return
         val lm = rv().layoutManager as? LinearLayoutManager ?: return
         val first = lm.findFirstVisibleItemPosition().coerceAtLeast(0)
-        // The header adapter occupies the first slot of the ConcatAdapter.
-        val item = list.getOrNull(first - HEADER_COUNT)
+        // The header adapter occupies the first slot of the ConcatAdapter, and separator rows sit
+        // between the anime — indexing the anime list directly picked a title several rows off.
+        val item = animeAdapter.animeAtOrAfter(first - HEADER_COUNT)
             ?: list.firstOrNull { it.backdropUrl != null || it.localImagePath != null }
         AmbientBackdrop.show(ambientView(), item)
+    }
+
+    /**
+     * Re-evaluates the scroll-to-top button for this list. The flip host calls it once its side
+     * becomes visible: until then the button kept describing — and scrolling — the hidden side.
+     */
+    fun refreshScrollTopButton() {
+        if (view == null) return
+        rv().post { if (view != null) syncScrollTopBtn() }
     }
 
     /** The list must open on its own header, not wherever the first layout pass happened to land. */
@@ -234,7 +255,7 @@ abstract class BaseListFragment : Fragment() {
         listLiveData.observe(viewLifecycleOwner) { anime ->
             val seps = separatorsLiveData.value ?: emptyList()
             animeAdapter.setItems(anime, seps)
-            countText?.text = "${anime.size} anime"
+            countText?.text = countLabel(anime.size)
             emptyView().visibility = if (anime.isEmpty()) View.VISIBLE else View.GONE
             if (!settledAtTop && anime.isNotEmpty()) {
                 settledAtTop = true
@@ -247,6 +268,12 @@ abstract class BaseListFragment : Fragment() {
             animeAdapter.setItems(anime, seps)
         }
     }
+
+    /**
+     * Count pill text. The observer used to hard-code "anime", overwriting the manga header's
+     * "N mang" a moment after it was bound.
+     */
+    protected open fun countLabel(count: Int): String = "$count anime"
 
     // === Abstract header binding — implemented by subclasses ===
 
@@ -272,27 +299,36 @@ abstract class BaseListFragment : Fragment() {
 
     protected fun showRenameDialog(item: AnimeItem, currentTitle: String) {
         if (!isAdded) return
-        val et = EditText(requireContext()).apply {
-            setText(currentTitle); selectAll()
-            setPadding(48, 32, 48, 32)
-            setTextColor(resources.getColor(R.color.text_primary, null))
-            setHintTextColor(resources.getColor(R.color.text_hint, null))
+        activeDialog?.dismiss()
+        val themed = ThemeManager.themedContextForTab(requireContext(), listType)
+        activeDialog = RenameDialog.show(themed, currentTitle) { newTitle ->
+            vm.renameAnime(item, newTitle)
+            Toast.makeText(themed.applicationContext, "Zmieniono na: $newTitle", Toast.LENGTH_SHORT).show()
+        }.also { dialog ->
+            dialog.setOnDismissListener { if (activeDialog === dialog) activeDialog = null }
         }
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Zmień nazwę")
-            .setView(et)
-            .setPositiveButton("Zapisz") { _, _ ->
-                val newTitle = et.text.toString().trim()
-                if (newTitle.isEmpty() || newTitle == currentTitle) return@setPositiveButton
-                vm.renameAnime(item, newTitle)
-                Toast.makeText(requireContext(), "Zmieniono na: $newTitle", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Anuluj", null)
-            .show()
-        et.postDelayed({
-            val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showSoftInput(et, InputMethodManager.SHOW_IMPLICIT)
-        }, 100)
+    }
+
+    protected fun showEnjoymentRatingDialog(item: AnimeItem) {
+        if (!isAdded) return
+        activeDialog?.dismiss()
+        val themed = ThemeManager.themedContextForTab(requireContext(), listType)
+        activeDialog = EnjoymentRatingDialog.show(themed, item) { rating ->
+            vm.updateEnjoymentRating(item, rating)
+        }.also { dialog ->
+            dialog.setOnDismissListener { if (activeDialog === dialog) activeDialog = null }
+        }
+    }
+
+    protected fun showOpinionNoteDialog(item: AnimeItem) {
+        if (!isAdded) return
+        activeDialog?.dismiss()
+        val themed = ThemeManager.themedContextForTab(requireContext(), listType)
+        activeDialog = OpinionNoteDialog.show(themed, item) { note ->
+            vm.updateOpinionNote(item, note)
+        }.also { dialog ->
+            dialog.setOnDismissListener { if (activeDialog === dialog) activeDialog = null }
+        }
     }
 
     private fun openCropForItem(item: AnimeItem) {
@@ -304,26 +340,18 @@ abstract class BaseListFragment : Fragment() {
     protected fun showSearchDialog() {
         if (!isAdded) return
         val themed = ThemeManager.themedContextForTab(requireContext(), listType)
-        val dialogView = LayoutInflater.from(themed)
-            .inflate(R.layout.dialog_find_anime, null)
-        val et = dialogView.findViewById<EditText>(R.id.etFind)
-        MaterialAlertDialogBuilder(themed)
-            .setView(dialogView)
-            .setPositiveButton("Szukaj") { _, _ ->
-                val query = et.text.toString().trim()
-                if (query.isEmpty()) return@setPositiveButton
-                val list = listLiveData.value ?: return@setPositiveButton
-                val index = list.indexOfFirst { it.title.contains(query, ignoreCase = true) }
-                if (index != -1) {
-                    // +1: the header adapter occupies the first slot of the ConcatAdapter.
-                    (rv().layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(index + 1, 0)
-                } else {
-                    Toast.makeText(requireContext(), "Nie znaleziono: $query", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNegativeButton("Anuluj", null)
-            .create()
-            .also { ListOptionsPopup.applyBorderedBackground(it, themed); it.show() }
+        activeDialog?.dismiss()
+        activeDialog = FindInListDialog.show(themed) { query ->
+            // Position in the adapter's rows, not in the anime list: separators are rows too, so
+            // the anime index landed one row early per separator above the match.
+            val row = animeAdapter.indexOfAnime { it.matchesQuery(query) }
+            if (row < 0 || view == null) return@show false
+            (rv().layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(row + HEADER_COUNT, 0)
+            rv().post { if (view != null) syncAmbient() }
+            true
+        }.also { dialog ->
+            dialog.setOnDismissListener { if (activeDialog === dialog) activeDialog = null }
+        }
     }
 
     /** Jikan search → add to list. */
@@ -334,13 +362,42 @@ abstract class BaseListFragment : Fragment() {
         dialogView.findViewById<TextView>(R.id.tvSearchTitle).text = dialogTitle
         val etSearch   = dialogView.findViewById<EditText>(R.id.etSearch)
         val etPosition = dialogView.findViewById<EditText>(R.id.etPosition)
+        val ratingDropdown = dialogView.findViewById<MaterialAutoCompleteTextView>(
+            R.id.dropdownEnjoymentRating
+        )
         val btnSearch  = dialogView.findViewById<MaterialButton>(R.id.btnSearch)
         val tvStatus   = dialogView.findViewById<TextView>(R.id.tvSearchStatus)
         val rvResults  = dialogView.findViewById<RecyclerView>(R.id.rvResults)
 
         var selected: AnimeSearchResult? = null
+        var enjoymentRating: Int? = null
         var addButton: android.widget.Button? = null
         val accent = ThemeManager.primaryColorForTab(requireContext(), listType)
+        // Styled like the app's menus (card popup, 46dp inset rows, accent check on the current
+        // choice) instead of the stock simple_dropdown_item_1line list.
+        var ratingIndex = 0
+        val textColor = androidx.core.content.ContextCompat.getColor(ctx, R.color.text_primary)
+        val check = androidx.appcompat.content.res.AppCompatResources.getDrawable(ctx, R.drawable.ic_check)
+            ?.mutate()?.apply { setTint(accent) }
+        ratingDropdown.setAdapter(object : android.widget.ArrayAdapter<String>(
+            ctx, R.layout.item_dropdown_option, EnjoymentRating.CHOICE_LABELS,
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+                (super.getView(position, convertView, parent) as TextView).apply {
+                    val chosen = position == ratingIndex
+                    setTextColor(if (chosen) accent else textColor)
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, if (chosen) check else null, null)
+                }
+        })
+        ratingDropdown.setDropDownBackgroundDrawable(
+            androidx.appcompat.content.res.AppCompatResources.getDrawable(ctx, R.drawable.bg_dropdown_popup)
+        )
+        ratingDropdown.dropDownVerticalOffset = (4 * resources.displayMetrics.density).toInt()
+        ratingDropdown.setText(EnjoymentRating.CHOICE_LABELS.first(), false)
+        ratingDropdown.setOnItemClickListener { _, _, index, _ ->
+            ratingIndex = index
+            enjoymentRating = EnjoymentRating.fromChoiceIndex(index)
+        }
         val searchAdapter = AnimeSearchAdapter(accent) { result ->
             selected = result
             addButton?.isEnabled = true
@@ -364,25 +421,43 @@ abstract class BaseListFragment : Fragment() {
             val sel = selected ?: return@setOnClickListener
             val animeRank  = etPosition?.text?.toString()?.trim()?.toIntOrNull()
             val dbInsertAt = if (animeRank != null) vm.animeRankToDbPosition(listType, animeRank) else null
-            vm.addAnimeFromSearch(listType, sel, dbInsertAt)
-            if (isAdded) Toast.makeText(ctx,
-                if (animeRank != null) "Dodano na pozycję $animeRank"
-                else "Dodano: ${sel.titleEn.ifBlank { sel.titleJp }}", Toast.LENGTH_SHORT).show()
+            vm.addAnimeFromSearch(listType, sel, dbInsertAt, enjoymentRating)
+            val name = sel.titleEn.ifBlank { sel.titleJp }
+            val count = listLiveData.value?.size ?: 0
+            // A rank past the end (or 0) is appended, so say that instead of echoing the number.
+            val msg = when {
+                animeRank == null        -> "Dodano: $name"
+                animeRank in 1..count    -> "Dodano „$name” na pozycję $animeRank"
+                else                     -> "Dodano „$name” na koniec listy"
+            }
+            if (isAdded) Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
 
+        var searchToken = 0
         fun doSearch() {
             val q = etSearch.text?.toString()?.trim() ?: return
             if (q.isEmpty()) return
+            // A new query invalidates the previous pick. "Dodaj" used to stay armed with a title
+            // from the earlier result list — no longer on screen — and added that instead.
+            selected = null
+            addButton?.isEnabled = false
+            searchAdapter.submitList(emptyList())
+            hideKeyboard(etSearch)
             tvStatus.text = "Szukanie…"; tvStatus.visibility = View.VISIBLE
             btnSearch.isEnabled = false
+            val token = ++searchToken
             vm.searchForList(listType, q) { results ->
+                if (token != searchToken) return@searchForList   // a newer query is in flight
                 btnSearch.isEnabled = true
                 when {
                     results == null   -> tvStatus.text =
                         "Błąd połączenia z API" + (vm.lastJikanError()?.let { "\n($it)" } ?: "")
-                    results.isEmpty() -> tvStatus.text = "Brak wyników"
-                    else -> { tvStatus.text = "${results.size} wyników"; searchAdapter.submitList(results) }
+                    results.isEmpty() -> tvStatus.text = "Brak wyników dla „$q”"
+                    else -> {
+                        tvStatus.text = PolishPlural.format(results.size, "wynik", "wyniki", "wyników")
+                        searchAdapter.submitList(results)
+                    }
                 }
             }
         }
@@ -405,9 +480,13 @@ abstract class BaseListFragment : Fragment() {
             .setPositiveButton("Importuj") { _, _ ->
                 val text = etText.text.toString()
                 if (text.isBlank()) return@setPositiveButton
-                vm.importFromText(listType, text)
-                val count = text.lines().count { it.isNotBlank() }
-                if (isAdded) Toast.makeText(ctx, "Zaimportowano $count anime!", Toast.LENGTH_SHORT).show()
+                val appCtx = requireContext().applicationContext
+                vm.importFromText(listType, text) { added ->
+                    // Reports what was really added: titles already on the list are skipped.
+                    val msg = if (added == 0) "Nic nie dodano — te tytuły są już na liście"
+                              else "Zaimportowano: ${countLabel(added)}"
+                    Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
+                }
             }
             .setNegativeButton("Anuluj", null)
             .show()
@@ -419,32 +498,40 @@ abstract class BaseListFragment : Fragment() {
             Toast.makeText(requireContext(), "Lista jest pusta!", Toast.LENGTH_SHORT).show()
             return
         }
-        val sb = StringBuilder("$header\n")
-        list.forEachIndexed { i, item -> sb.append("${i + 1}. ${item.title}\n") }
+        val sb = StringBuilder()
+        EnjoymentRating.appendExplanation(sb)
+        sb.appendLine(header)
+        list.forEachIndexed { i, item ->
+            sb.appendLine("${i + 1}. ${item.title}${EnjoymentRating.suffix(item)}")
+            OpinionNotes.appendForCopy(sb, item)
+        }
         val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText(clipLabel, sb.toString()))
         Toast.makeText(requireContext(), "Skopiowano do schowka!", Toast.LENGTH_SHORT).show()
     }
 
+    /**
+     * Deletes at once and offers "Cofnij" — the pre-redesign behaviour the user asked to keep.
+     * The redesign had put a confirmation dialog in front of every delete, which the user rejected
+     * outright; undo already restores the row at its old position (and tier).
+     */
     protected fun showDeleteDialog(item: AnimeItem, onConfirm: () -> Unit) {
         if (!isAdded) return
-        activeDialog?.dismiss()
-        activeDialog = ConfirmDeleteDialog.show(
-            context = ThemeManager.themedContextForTab(requireContext(), listType),
-            itemTitle = item.title,
-        ) {
-            if (!isAdded) return@show
-            onConfirm()
-            Snackbar.make(rootView(), "Usunięto: ${item.title}", Snackbar.LENGTH_LONG)
-                .setDuration(5000)
-                .setAction("Cofnij") { vm.undoLastDelete() }
-                .show()
-        }.also { it.setOnDismissListener { activeDialog = null } }
+        onConfirm()
+        UndoSnackbar.show(rootView(), "Usunięto: ${item.title}") { vm.undoLastDelete() }
     }
 
     private companion object {
         /** ConcatAdapter puts the main HeaderAdapter ahead of the anime rows. */
         const val HEADER_COUNT = 1
+    }
+
+    /** Results land under the soft keyboard otherwise — it stayed up after the search key. */
+    private fun hideKeyboard(field: View) {
+        val imm = field.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(field.windowToken, 0)
+        // Without dropping focus some keyboards pop straight back when the results re-layout.
+        field.clearFocus()
     }
 
     protected fun showSeparatorDeleteDialog(sep: TierSeparator, onConfirm: () -> Unit) {

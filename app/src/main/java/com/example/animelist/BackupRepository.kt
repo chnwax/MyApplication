@@ -2,6 +2,7 @@ package com.example.animelist
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKeys
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -9,6 +10,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -28,17 +33,47 @@ sealed class ImportResult {
 @Singleton
 class BackupRepository @Inject constructor(
     @ApplicationContext private val ctx: Context,
+    private val db: AnimeDatabase,
     private val dao: AnimeDao,
     private val sepDao: TierSeparatorDao
 ) {
+
+    companion object {
+        private const val ENTRY_BACKUP   = "animelist_backup.json"
+        private const val ENTRY_SETTINGS = "settings.json"
+        internal const val MAX_JSON_BYTES  = 32L * 1024 * 1024
+        internal const val MAX_IMAGE_BYTES = 15L * 1024 * 1024
+
+        /**
+         * The only image entry shape the app ever writes: `images/<itemId>.jpg`. Matching it
+         * strictly is what keeps a crafted archive (`images/../databases/anime_db`, absolute
+         * paths, nested folders) from writing anywhere but the staging directory.
+         */
+        private val IMAGE_ENTRY = Regex("""images/(\d{1,18})\.jpg""")
+
+        /** Item id an image entry belongs to, or null for any other or unsafe entry name. */
+        internal fun imageEntryId(entryName: String): Long? =
+            IMAGE_ENTRY.matchEntire(entryName)?.groupValues?.get(1)?.toLongOrNull()
+    }
 
     private val stampFmt = ThreadLocal.withInitial {
         SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
     }
 
+    private val backdropsDir: File get() = File(ctx.filesDir, "backdrops").also { it.mkdirs() }
+
+    private data class ParsedBackup(val items: List<AnimeItem>, val separators: List<TierSeparator>)
+
+    // ── Serialisation ─────────────────────────────────────────────────────────
+
     suspend fun serializeAll(): JSONObject = withContext(Dispatchers.IO) {
-        val anime = ListType.entries.flatMap { dao.getByType(it.name) }
-        val seps  = ListType.entries.flatMap { sepDao.getByType(it.name) }
+        serialize(
+            ListType.entries.flatMap { dao.getByType(it.name) },
+            ListType.entries.flatMap { sepDao.getByType(it.name) },
+        )
+    }
+
+    private fun serialize(anime: List<AnimeItem>, seps: List<TierSeparator>): JSONObject {
         val itemsArr = JSONArray()
         anime.forEach { item ->
             itemsArr.put(JSONObject().apply {
@@ -59,6 +94,8 @@ class BackupRepository @Inject constructor(
                 put("episodeDuration", item.episodeDuration ?: JSONObject.NULL)
                 put("tierLabel",       item.tierLabel ?: JSONObject.NULL)
                 put("isVisibleToAi",   item.isVisibleToAi)
+                put("enjoymentRating", item.enjoymentRating ?: JSONObject.NULL)
+                put("opinionNote",     item.opinionNote ?: JSONObject.NULL)
             })
         }
         val sepsArr = JSONArray()
@@ -70,56 +107,79 @@ class BackupRepository @Inject constructor(
                 put("label",    sep.label)
             })
         }
-        JSONObject().apply {
+        return JSONObject().apply {
             put("version",    2)
             put("items",      itemsArr)
             put("separators", sepsArr)
         }
     }
 
+    /**
+     * Written to a temporary file and renamed into place, so a crash or full disk mid-write can no
+     * longer leave a truncated autosave as the only copy.
+     */
     suspend fun doAutoBackup() {
         try {
             val dir = ctx.getExternalFilesDir("backups") ?: return
             dir.mkdirs()
-            dir.resolve("animelist_autosave.json").writeText(serializeAll().toString(2))
+            writeAtomically(dir.resolve("animelist_autosave.json"), serializeAll().toString(2))
         } catch (e: Exception) {
             android.util.Log.e("BackupRepository", "Auto-backup failed", e)
         }
     }
 
-    suspend fun exportTotalToUri(uri: Uri): Boolean = withContext(Dispatchers.IO) {
-        try {
-            ctx.contentResolver.openOutputStream(uri)?.use { out ->
-                ZipOutputStream(out).use { zip ->
-                    // 1. Anime data
-                    zip.putNextEntry(ZipEntry("animelist_backup.json"))
-                    zip.write(serializeAll().toString(2).toByteArray())
-                    zip.closeEntry()
+    private fun writeAtomically(target: File, text: String) {
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(target)) {
+            tmp.copyTo(target, overwrite = true)
+            tmp.delete()
+        }
+    }
 
-                    // 2. Settings (all SharedPreferences + API keys)
-                    zip.putNextEntry(ZipEntry("settings.json"))
-                    zip.write(buildSettingsJson().toString(2).toByteArray())
-                    zip.closeEntry()
+    // ── Total export (ZIP: data + settings + artwork) ─────────────────────────
 
-                    // 3. Local backdrop images
-                    val backdropDir = java.io.File(ctx.filesDir, "backdrops")
-                    if (backdropDir.exists() && backdropDir.isDirectory) {
-                        backdropDir.listFiles()?.forEach { file ->
-                            zip.putNextEntry(ZipEntry("images/${file.name}"))
-                            file.inputStream().use { it.copyTo(zip) }
+    /**
+     * @param includeApiKeys the Gemini/Groq keys are written in plain text when true. Off by
+     *   default: the file usually ends up in Downloads or a cloud drive, and the keys are
+     *   deliberately excluded from Android's own backups (see backup_rules.xml).
+     */
+    suspend fun exportTotalToUri(uri: Uri, includeApiKeys: Boolean = false): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                val anime = ListType.entries.flatMap { dao.getByType(it.name) }
+                val seps  = ListType.entries.flatMap { sepDao.getByType(it.name) }
+                val out = ctx.contentResolver.openOutputStream(uri) ?: return@withContext false
+                out.use {
+                    ZipOutputStream(it.buffered()).use { zip ->
+                        zip.putNextEntry(ZipEntry(ENTRY_BACKUP))
+                        zip.write(serialize(anime, seps).toString(2).toByteArray())
+                        zip.closeEntry()
+
+                        zip.putNextEntry(ZipEntry(ENTRY_SETTINGS))
+                        zip.write(buildSettingsJson(includeApiKeys).toString(2).toByteArray())
+                        zip.closeEntry()
+
+                        // The image each row actually shows, keyed by row id. This used to copy
+                        // the backdrops/ folder verbatim, which skipped every hand-picked cover
+                        // (stored as filesDir/backdrop_<id>_<ts>.jpg) and packed orphans.
+                        anime.forEach { item ->
+                            val file = item.localImagePath?.let(::File)?.takeIf { f -> f.isFile }
+                                ?: return@forEach
+                            zip.putNextEntry(ZipEntry("images/${item.id}.jpg"))
+                            file.inputStream().use { input -> input.copyTo(zip) }
                             zip.closeEntry()
                         }
                     }
                 }
+                true
+            } catch (e: Exception) {
+                android.util.Log.e("BackupRepository", "Total export failed", e)
+                false
             }
-            true
-        } catch (e: Exception) {
-            android.util.Log.e("BackupRepository", "Total export failed", e)
-            false
         }
-    }
 
-    private fun buildSettingsJson(): JSONObject {
+    private fun buildSettingsJson(includeApiKeys: Boolean): JSONObject {
         val root = JSONObject()
 
         val animelistPrefs = ctx.getSharedPreferences("animelist_settings", Context.MODE_PRIVATE)
@@ -147,48 +207,60 @@ class BackupRepository @Inject constructor(
             put("history", historyPrefs.getString("history", null) ?: JSONObject.NULL)
         })
 
-        try {
-            val securePrefs = EncryptedSharedPreferences.create(
-                "anime_ai_secure",
-                MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
-                ctx,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-            root.put("anime_ai_secure", JSONObject().apply {
-                put("gemini_api_key", securePrefs.getString("gemini_api_key", null) ?: JSONObject.NULL)
-                put("groq_api_key",   securePrefs.getString("groq_api_key",   null) ?: JSONObject.NULL)
-            })
-        } catch (e: Exception) {
-            root.put("anime_ai_secure", JSONObject())
+        if (includeApiKeys) {
+            try {
+                val securePrefs = securePrefs()
+                root.put("anime_ai_secure", JSONObject().apply {
+                    put("gemini_api_key", securePrefs.getString("gemini_api_key", null) ?: JSONObject.NULL)
+                    put("groq_api_key",   securePrefs.getString("groq_api_key",   null) ?: JSONObject.NULL)
+                })
+            } catch (e: Exception) {
+                android.util.Log.w("BackupRepository", "Could not read secure prefs for export", e)
+            }
         }
 
         return root
     }
 
+    private fun securePrefs() = EncryptedSharedPreferences.create(
+        "anime_ai_secure",
+        MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+        ctx,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
+
+    // ── Total import ──────────────────────────────────────────────────────────
+
+    /**
+     * Reads the whole archive first and changes nothing until it parsed: images go to a staging
+     * folder, JSON is held in memory. Only then the database is replaced (one transaction), the
+     * artwork is swapped in and the settings are applied. Previously each entry was applied as it
+     * was read, image names were trusted (zip-slip), and rows got fresh ids so restored images no
+     * longer matched their rows.
+     */
     suspend fun importTotalFromUri(uri: Uri): ImportResult = withContext(Dispatchers.IO) {
+        val staging = File(ctx.cacheDir, "restore_staging")
         try {
+            staging.deleteRecursively()
+            staging.mkdirs()
+            var backupJson: String? = null
+            var settingsJson: String? = null
+            val stagedImages = HashMap<Long, File>()
+
             val stream = ctx.contentResolver.openInputStream(uri)
                 ?: return@withContext ImportResult.CannotOpenFile
-
-            var animeCount = 0
-            val backdropDir = java.io.File(ctx.filesDir, "backdrops").also { it.mkdirs() }
-
-            ZipInputStream(stream).use { zip ->
+            ZipInputStream(stream.buffered()).use { zip ->
                 var entry: ZipEntry? = zip.nextEntry
                 while (entry != null) {
-                    val bytes = zip.readBytes()
-                    when {
-                        entry.name == "animelist_backup.json" -> {
-                            animeCount = doImport(bytes.toString(Charsets.UTF_8))
-                        }
-                        entry.name == "settings.json" -> {
-                            applySettingsJson(JSONObject(bytes.toString(Charsets.UTF_8)))
-                        }
-                        entry.name.startsWith("images/") && !entry.isDirectory -> {
-                            val fileName = entry.name.removePrefix("images/")
-                            if (fileName.isNotEmpty()) {
-                                java.io.File(backdropDir, fileName).writeBytes(bytes)
+                    if (!entry.isDirectory) {
+                        when (entry.name) {
+                            ENTRY_BACKUP   -> backupJson = zip.readLimited(MAX_JSON_BYTES).toString(Charsets.UTF_8)
+                            ENTRY_SETTINGS -> settingsJson = zip.readLimited(MAX_JSON_BYTES).toString(Charsets.UTF_8)
+                            else -> imageEntryId(entry.name)?.let { id ->
+                                val dest = File(staging, "$id.jpg")
+                                if (zip.copyLimited(dest, MAX_IMAGE_BYTES)) stagedImages[id] = dest
+                                else dest.delete()
                             }
                         }
                     }
@@ -196,13 +268,78 @@ class BackupRepository @Inject constructor(
                     entry = zip.nextEntry
                 }
             }
-            ImportResult.Success(animeCount)
+
+            val parsed   = parseBackup(backupJson ?: return@withContext ImportResult.InvalidFormat, keepIds = true)
+            val settings = settingsJson?.let { JSONObject(it) }
+
+            val items = parsed.items.map { item ->
+                if (item.id != 0L && stagedImages.containsKey(item.id)) {
+                    item.copy(localImagePath = File(backdropsDir, "${item.id}.jpg").absolutePath)
+                } else item
+            }
+            db.withTransaction {
+                dao.replaceAll(items)
+                sepDao.replaceAll(parsed.separators)
+            }
+            replaceArtwork(stagedImages.filterKeys { id -> items.any { it.id == id } })
+            settings?.let { applySettingsJson(it) }
+            ImportResult.Success(items.size)
         } catch (e: org.json.JSONException) {
+            ImportResult.InvalidFormat
+        } catch (e: IllegalArgumentException) {
+            // Unknown list type or similar — a file from a different app or a newer schema.
             ImportResult.InvalidFormat
         } catch (e: Exception) {
             android.util.Log.e("BackupRepository", "Total import failed", e)
             ImportResult.UnknownError(e.message)
+        } finally {
+            staging.deleteRecursively()
         }
+    }
+
+    /**
+     * The previous rows are gone, so is their artwork: the restored ids may coincide with old
+     * ones, and an old `<id>.jpg` would otherwise surface on an unrelated title.
+     */
+    private fun replaceArtwork(staged: Map<Long, File>) {
+        val dir = backdropsDir
+        dir.listFiles()?.forEach { it.delete() }
+        ctx.filesDir.listFiles { f -> f.isFile && f.name.startsWith("backdrop_") && f.name.endsWith(".jpg") }
+            ?.forEach { it.delete() }
+        staged.forEach { (id, file) ->
+            val dest = File(dir, "$id.jpg")
+            if (!file.renameTo(dest)) file.copyTo(dest, overwrite = true)
+        }
+    }
+
+    private fun InputStream.readLimited(max: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val n = read(buf)
+            if (n < 0) break
+            total += n
+            if (total > max) throw IOException("Backup entry larger than ${max / (1024 * 1024)} MB")
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    /** False when the entry exceeds [max]; the partial file is the caller's to delete. */
+    private fun InputStream.copyLimited(dest: File, max: Long): Boolean {
+        val buf = ByteArray(8192)
+        var total = 0L
+        dest.outputStream().buffered().use { out ->
+            while (true) {
+                val n = read(buf)
+                if (n < 0) break
+                total += n
+                if (total > max) return false
+                out.write(buf, 0, n)
+            }
+        }
+        return total > 0
     }
 
     private fun applySettingsJson(root: JSONObject) {
@@ -247,16 +384,10 @@ class BackupRepository @Inject constructor(
             }
         }
 
+        // Present only in exports made with "include API keys" (and in older exports).
         root.optJSONObject("anime_ai_secure")?.let { obj ->
             try {
-                val securePrefs = EncryptedSharedPreferences.create(
-                    "anime_ai_secure",
-                    MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
-                    ctx,
-                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                )
-                securePrefs.edit().apply {
+                securePrefs().edit().apply {
                     obj.optString("gemini_api_key").takeIf { it.isNotEmpty() && it != "null" }
                         ?.let { putString("gemini_api_key", it) }
                     obj.optString("groq_api_key").takeIf { it.isNotEmpty() && it != "null" }
@@ -269,13 +400,17 @@ class BackupRepository @Inject constructor(
         }
     }
 
+    // ── JSON-only backup ──────────────────────────────────────────────────────
+
     suspend fun exportToUri(uri: Uri): Boolean = withContext(Dispatchers.IO) {
         try {
-            ctx.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(serializeAll().toString(2).toByteArray())
-            }
+            val out = ctx.contentResolver.openOutputStream(uri) ?: return@withContext false
+            out.use { it.write(serializeAll().toString(2).toByteArray()) }
             true
-        } catch (e: Exception) { false }
+        } catch (e: Exception) {
+            android.util.Log.e("BackupRepository", "Export failed", e)
+            false
+        }
     }
 
     suspend fun exportToFile(): String? = withContext(Dispatchers.IO) {
@@ -284,7 +419,7 @@ class BackupRepository @Inject constructor(
             dir.mkdirs()
             val stamp = checkNotNull(stampFmt.get()).format(Date())
             val file  = dir.resolve("animelist_backup_$stamp.json")
-            file.writeText(serializeAll().toString(2))
+            writeAtomically(file, serializeAll().toString(2))
             file.absolutePath
         } catch (e: Exception) { null }
     }
@@ -293,9 +428,11 @@ class BackupRepository @Inject constructor(
         try {
             val stream = ctx.contentResolver.openInputStream(uri)
                 ?: return@withContext ImportResult.CannotOpenFile
-            val text = stream.bufferedReader().use { it.readText() }
+            val text = stream.use { it.readLimited(MAX_JSON_BYTES) }.toString(Charsets.UTF_8)
             ImportResult.Success(doImport(text))
         } catch (e: org.json.JSONException) {
+            ImportResult.InvalidFormat
+        } catch (e: IllegalArgumentException) {
             ImportResult.InvalidFormat
         } catch (e: Exception) {
             ImportResult.UnknownError(e.message)
@@ -304,17 +441,33 @@ class BackupRepository @Inject constructor(
 
     suspend fun importFromFile(path: String): ImportResult = withContext(Dispatchers.IO) {
         try {
-            ImportResult.Success(doImport(java.io.File(path).readText()))
+            ImportResult.Success(doImport(File(path).readText()))
         } catch (e: org.json.JSONException) {
+            ImportResult.InvalidFormat
+        } catch (e: IllegalArgumentException) {
             ImportResult.InvalidFormat
         } catch (e: Exception) {
             ImportResult.UnknownError(e.message)
         }
     }
 
+    /**
+     * JSON-only restore: no artwork travels with it, so rows get fresh ids (old `<id>.jpg` files
+     * can never be mistaken for theirs) and their images are fetched again. Returns the anime count.
+     */
     private suspend fun doImport(jsonText: String): Int {
+        val parsed = parseBackup(jsonText, keepIds = false)
+        db.withTransaction {
+            dao.replaceAll(parsed.items)
+            sepDao.replaceAll(parsed.separators)
+        }
+        return parsed.items.size
+    }
+
+    /** Pure parse — throws on malformed input and touches nothing. */
+    private fun parseBackup(jsonText: String, keepIds: Boolean): ParsedBackup {
         val trimmed = jsonText.trimStart()
-        return if (trimmed.startsWith('{')) {
+        val (items, seps) = if (trimmed.startsWith('{')) {
             // v2 backup: root is a JSONObject with "items" and "separators" arrays
             val root = JSONObject(jsonText)
             val itemsArr = root.optJSONArray("items") ?: JSONArray()
@@ -329,9 +482,7 @@ class BackupRepository @Inject constructor(
                     label    = o.getString("label")
                 )
             }
-            dao.replaceAll(items)
-            sepDao.replaceAll(seps)
-            items.size + seps.size
+            items to seps
         } else {
             // v1 backup: root is a JSONArray, may contain isSeparator items
             val arr   = JSONArray(jsonText)
@@ -350,14 +501,17 @@ class BackupRepository @Inject constructor(
                     items.add(parseAnimeItem(o))
                 }
             }
-            dao.replaceAll(items)
-            sepDao.replaceAll(seps)
-            items.size + seps.size
+            items to seps
         }
+        // Ids are kept only when every one is usable; a single gap or duplicate would abort the
+        // insert, so such files fall back to fresh ids (and lose only the image mapping).
+        val ids = items.map { it.id }
+        val idsUsable = keepIds && ids.all { it > 0 } && ids.toSet().size == ids.size
+        return ParsedBackup(if (idsUsable) items else items.map { it.copy(id = 0) }, seps)
     }
 
     private fun parseAnimeItem(o: JSONObject) = AnimeItem(
-        id              = 0,
+        id              = o.optLong("id", 0L),
         title           = o.getString("title"),
         position        = o.getInt("position"),
         listType        = ListType.valueOf(o.getString("listType")),
@@ -373,6 +527,23 @@ class BackupRepository @Inject constructor(
         totalEpisodes   = if (o.isNull("totalEpisodes")) null else o.optInt("totalEpisodes"),
         episodeDuration = if (o.isNull("episodeDuration")) null else o.optInt("episodeDuration"),
         tierLabel       = o.optString("tierLabel").takeIf { it.isNotEmpty() && it != "null" },
-        isVisibleToAi   = o.optBoolean("isVisibleToAi", true)
+        isVisibleToAi   = o.optBoolean("isVisibleToAi", true),
+        enjoymentRating = if (o.has("enjoymentRating")) {
+            o.optInt("enjoymentRating", 0)
+                .takeIf { it in EnjoymentRating.MIN..EnjoymentRating.MAX }
+        } else {
+            PersonalRatings.find(
+                ListType.valueOf(o.getString("listType")),
+                o.getString("title"),
+            )
+        },
+        opinionNote     = if (o.has("opinionNote")) {
+            o.optString("opinionNote").takeIf { it.isNotEmpty() && it != "null" }
+        } else {
+            OpinionNotes.find(
+                ListType.valueOf(o.getString("listType")),
+                o.getString("title"),
+            )
+        },
     )
 }

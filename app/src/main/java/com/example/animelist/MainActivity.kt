@@ -40,7 +40,15 @@ class MainActivity : AppCompatActivity() {
                 isAiVisible                              -> hideAiRecommend()
                 isSettingsVisible && settingsFragment.handleBack() -> { /* nav drawer closed */ }
                 isSettingsVisible                        -> hideSettings()
-                else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
+                else -> {
+                    // Hand this one press to the system, then re-arm. Since Android 12 Back on the
+                    // root activity only moves the task to the background — the activity survives,
+                    // and a callback left disabled made the next Back inside Settings/AI close the
+                    // app instead of the overlay.
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
             }
         }
 
@@ -75,6 +83,14 @@ class MainActivity : AppCompatActivity() {
         val pagerAdapter = MainPagerAdapter(this)
         binding.viewPager.adapter = pagerAdapter
         binding.viewPager.offscreenPageLimit = 2
+        // ViewPager2's internal RecyclerView spans the whole screen and is focusable. As soon as
+        // the window leaves touch mode (Back gesture, any key) it takes focus and Android paints
+        // its default focus highlight over it — a 12 % white veil that fogged the entire list and
+        // only went away when the page lost focus (switching tier list). It is never a meaningful
+        // focus target, so the highlight is switched off.
+        binding.viewPager.defaultFocusHighlightEnabled = false
+        (binding.viewPager.getChildAt(0) as? androidx.recyclerview.widget.RecyclerView)
+            ?.defaultFocusHighlightEnabled = false
 
         val savedPage = savedInstanceState?.getInt("current_page", 0) ?: 0
         binding.viewPager.setCurrentItem(savedPage, false)
@@ -129,13 +145,23 @@ class MainActivity : AppCompatActivity() {
         outState.putInt("current_page", binding.viewPager.currentItem)
     }
 
+    /** The floating tab pill, when on screen — snackbars anchor above it instead of covering it. */
+    fun bottomChromeAnchor(): View? = binding.tabIndicatorBar.takeIf { it.isShown }
+
+    /** True while the hide animation runs: the button is still VISIBLE but on its way out. */
+    private var scrollTopHiding = false
+
     // Called by fragments when user scrolls down enough to show the button
     fun showScrollTopBtn(tintColor: Int? = null) {
         val btn = binding.btnScrollTop
-        if (btn.visibility == View.VISIBLE) return
         tintColor?.let {
             btn.imageTintList = android.content.res.ColorStateList.valueOf(it)
         }
+        // A show that arrives mid-hide used to be dropped (still VISIBLE), after which the hide
+        // finished and the button stayed gone although the list was scrolled down.
+        if (btn.visibility == View.VISIBLE && !scrollTopHiding) return
+        btn.animate().cancel()
+        scrollTopHiding = false
         btn.visibility = View.VISIBLE
         btn.alpha = 0f
         btn.scaleX = 0.8f
@@ -146,9 +172,11 @@ class MainActivity : AppCompatActivity() {
 
     fun hideScrollTopBtn() {
         val btn = binding.btnScrollTop
-        if (btn.visibility != View.VISIBLE) return
+        if (btn.visibility != View.VISIBLE || scrollTopHiding) return
+        scrollTopHiding = true
         btn.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(150).withEndAction {
-            btn.visibility = View.INVISIBLE
+            if (scrollTopHiding) btn.visibility = View.INVISIBLE
+            scrollTopHiding = false
         }.start()
     }
 

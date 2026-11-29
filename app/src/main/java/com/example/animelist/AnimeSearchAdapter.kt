@@ -19,6 +19,12 @@ class AnimeSearchAdapter(
 
     private var selectedId: Int? = null
 
+    /** A new result list starts unselected — the old highlight must not carry over. */
+    override fun submitList(list: List<AnimeSearchResult>?) {
+        selectedId = null
+        super.submitList(list)
+    }
+
     inner class VH(view: View) : RecyclerView.ViewHolder(view) {
         val poster:   ImageView = view.findViewById(R.id.ivPoster)
         val titleEn:  TextView  = view.findViewById(R.id.tvTitleEn)

@@ -86,13 +86,16 @@ class AnimeSettingsFragment : BaseSettingsFragment() {
             binding.btnAutoAssignMalIds.isEnabled = false
             binding.tvAutoAssignProgress.visibility = View.VISIBLE
             binding.tvAutoAssignProgress.text = "Szukanie..."
+            // The sweep runs in the activity-scoped ViewModel for minutes; leaving this settings tab
+            // destroys the view long before it ends, so every callback must tolerate that.
             viewModel.autoAssignMalIds(
                 onProgress = { current, total ->
-                    binding.tvAutoAssignProgress.text = "Przypisuję $current / $total..."
+                    _binding?.tvAutoAssignProgress?.text = "Przypisuję $current / $total..."
                 },
                 onResult = { assigned ->
-                    binding.btnAutoAssignMalIds.isEnabled = true
-                    binding.tvAutoAssignProgress.visibility = View.GONE
+                    val b = _binding ?: return@autoAssignMalIds
+                    b.btnAutoAssignMalIds.isEnabled = true
+                    b.tvAutoAssignProgress.visibility = View.GONE
                     snack("Przypisano MAL ID dla $assigned pozycji ✓")
                     refreshMalSpinner()
                 }
@@ -156,6 +159,8 @@ class AnimeSettingsFragment : BaseSettingsFragment() {
         _binding = null
     }
 
-    private fun snack(msg: String) =
-        Snackbar.make(requireView(), msg, Snackbar.LENGTH_SHORT).show()
+    private fun snack(msg: String) {
+        val v = view ?: return
+        Snackbar.make(v, msg, Snackbar.LENGTH_SHORT).show()
+    }
 }

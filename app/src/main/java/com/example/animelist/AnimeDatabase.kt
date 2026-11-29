@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities    = [AnimeItem::class, TierSeparator::class],
-    version     = 12,
+    version     = 15,
     exportSchema = false
 )
 @TypeConverters(ListTypeConverter::class)
@@ -20,7 +20,7 @@ abstract class AnimeDatabase : RoomDatabase() {
     abstract fun tierSeparatorDao(): TierSeparatorDao
 
     companion object {
-        const val CURRENT_VERSION = 12
+        const val CURRENT_VERSION = 15
 
         @Volatile
         private var INSTANCE: AnimeDatabase? = null
@@ -137,11 +137,59 @@ abstract class AnimeDatabase : RoomDatabase() {
                 )
             }
         }
+        /** Optional column: existing rows keep an honest "not rated" value. */
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE anime_items ADD COLUMN enjoymentRating INTEGER")
+            }
+        }
+        /** Adds private tier explanations and seeds the exact notes supplied by the user. */
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE anime_items ADD COLUMN opinionNote TEXT")
+                applyOpinionNotes(db)
+            }
+        }
+        /** Imports the complete private rating list and fills previously unmatched note aliases. */
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                PersonalRatings.ENTRIES.forEach { entry ->
+                    db.execSQL(
+                        """
+                            UPDATE anime_items
+                            SET enjoymentRating = ?
+                            WHERE listType = ?
+                              AND TRIM(title) = ? COLLATE NOCASE
+                        """.trimIndent(),
+                        arrayOf(entry.rating, entry.listType.name, entry.title),
+                    )
+                }
+                applyOpinionNotes(db)
+            }
+        }
+
+        private fun applyOpinionNotes(db: SupportSQLiteDatabase) {
+            OpinionNotes.SEEDS.forEach { seed ->
+                seed.allTitles.forEach { title ->
+                    db.execSQL(
+                        """
+                            UPDATE anime_items
+                            SET opinionNote = ?
+                            WHERE listType = ?
+                              AND TRIM(title) = ? COLLATE NOCASE
+                              AND opinionNote IS NULL
+                        """.trimIndent(),
+                        arrayOf(seed.text, seed.listType.name, title),
+                    )
+                }
+            }
+        }
 
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
             MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12
+            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            MIGRATION_13_14, MIGRATION_14_15
         )
 
         fun getInstance(context: Context): AnimeDatabase {

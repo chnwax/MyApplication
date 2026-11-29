@@ -6,7 +6,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -50,6 +49,7 @@ sealed class TierRow {
  */
 class AnimeAdapter(
     private val isRomance: Boolean = false,
+    private val listType: ListType = ListType.GENERAL,
     private val onOrderChanged: (anime: List<AnimeItem>, separators: List<TierSeparator>) -> Unit,
     private val onItemDeleted: (AnimeItem) -> Unit,
     private val onSeparatorDeleted: (TierSeparator) -> Unit = {},
@@ -58,7 +58,9 @@ class AnimeAdapter(
     private val onHistoryMove: (AnimeItem, Int, Int) -> Unit = { _, _, _ -> },
     private val onShowDeleteDialog: ((AnimeItem, () -> Unit) -> Unit)? = null,
     private val onSeparatorDeleteDialog: ((TierSeparator, () -> Unit) -> Unit)? = null,
-    private val onTierLabelChanged: ((AnimeItem, String?) -> Unit)? = null
+    private val onTierLabelChanged: ((AnimeItem, String?) -> Unit)? = null,
+    private val onEnjoymentRatingRequested: (AnimeItem) -> Unit = {},
+    private val onOpinionNoteRequested: (AnimeItem) -> Unit = {},
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>(), DragDropAdapter {
 
     companion object {
@@ -91,13 +93,12 @@ class AnimeAdapter(
 
         fun buildRows(anime: List<AnimeItem>, separators: List<TierSeparator>): List<TierRow> {
             if (separators.isNotEmpty()) {
-                val combined = mutableListOf<Pair<Int, TierRow>>()
-                anime.forEach { combined.add(it.position to TierRow.Item(it, 0)) }
-                separators.forEach { combined.add(it.position to TierRow.Separator(it)) }
-                combined.sortBy { it.first }
                 var rank = 0
-                return combined.map { (_, row) ->
-                    if (row is TierRow.Item) TierRow.Item(row.anime, ++rank) else row
+                return TierOrder.displayOrder(anime, separators).map { row ->
+                    when (row) {
+                        is TierOrder.Row.Anime -> TierRow.Item(row.item, ++rank)
+                        is TierOrder.Row.Sep   -> TierRow.Separator(row.sep)
+                    }
                 }
             }
             val byTier = anime.groupBy { it.tierLabel }
@@ -130,9 +131,8 @@ class AnimeAdapter(
         private val COLOR_TIER_REST     = android.graphics.Color.parseColor("#6e5c44")
     }
 
-    private val tabListType = if (isRomance) ListType.ROMANCE else ListType.GENERAL
     private fun tabPrimaryColor(ctx: android.content.Context) =
-        ThemeManager.primaryColorForTab(ctx, tabListType)
+        ThemeManager.primaryColorForTab(ctx, listType)
 
     var topLimit: Int = TOP_LIMIT_DEFAULT
     private var touchHelper: ItemTouchHelper? = null
@@ -187,6 +187,21 @@ class AnimeAdapter(
     }
 
     fun attachTouchHelper(helper: ItemTouchHelper) { touchHelper = helper }
+
+    // Row positions ≠ anime indexes: separator and tier-header rows sit between the anime, so any
+    // "scroll to the Nth anime" or "which anime is on screen" lookup has to go through `rows`.
+
+    /** Adapter position of the first anime row matching [predicate], or -1. */
+    fun indexOfAnime(predicate: (AnimeItem) -> Boolean): Int =
+        rows.indexOfFirst { it is TierRow.Item && predicate(it.anime) }
+
+    /** The anime at [position], or the next one below it when that row is a separator/header. */
+    fun animeAtOrAfter(position: Int): AnimeItem? {
+        for (i in position.coerceAtLeast(0) until rows.size) {
+            (rows[i] as? TierRow.Item)?.let { return it.anime }
+        }
+        return null
+    }
 
     fun setItems(anime: List<AnimeItem>, separators: List<TierSeparator>) {
         currentSeparators = separators
@@ -250,6 +265,14 @@ class AnimeAdapter(
             }
             title.setOnClickListener(cropLambda)
             backdrop.setOnClickListener(cropLambda)
+            // Title and artwork fill the whole hero card and are clickable (double-tap → crop), so
+            // they swallowed the long-press: on every hero row the menu only opened from the tiny
+            // rank number. They forward it to the same menu as the rest of the row.
+            val menuOnLongPress = View.OnLongClickListener {
+                boundItem?.let { showItemMenu(position, it) }; true
+            }
+            title.setOnLongClickListener(menuOnLongPress)
+            backdrop.setOnLongClickListener(menuOnLongPress)
         }
     }
 
@@ -283,8 +306,17 @@ class AnimeAdapter(
     }
 
     private fun showItemMenu(anchor: View, item: AnimeItem) {
-        showRowMenu(anchor, item.title, R.string.menu_usun, showRename = true,
+        RowOptionsPopup.show(
+            anchor = anchor,
+            title = item.title,
+            accent = tabPrimaryColor(anchor.context),
+            deleteLabelRes = R.string.menu_usun,
+            showRename = true,
+            showEnjoymentRating = true,
+            showOpinionNote = true,
             onRename = { onItemRenamed(item, item.title) },
+            onEnjoymentRating = { onEnjoymentRatingRequested(item) },
+            onOpinionNote = { onOpinionNoteRequested(item) },
             onDelete = {
                 if (onShowDeleteDialog != null) {
                     onShowDeleteDialog.invoke(item) { onItemDeleted(item) }
@@ -296,12 +328,22 @@ class AnimeAdapter(
                         .setNegativeButton("Anuluj", null)
                         .show()
                 }
-            })
+            },
+        )
     }
 
     private fun showSeparatorMenu(anchor: View, sep: TierSeparator) {
-        showRowMenu(anchor, sep.label, R.string.menu_usun_separator, showRename = false,
+        RowOptionsPopup.show(
+            anchor = anchor,
+            title = sep.label,
+            accent = tabPrimaryColor(anchor.context),
+            deleteLabelRes = R.string.menu_usun_separator,
+            showRename = false,
+            showEnjoymentRating = false,
+            showOpinionNote = false,
             onRename = {},
+            onEnjoymentRating = {},
+            onOpinionNote = {},
             onDelete = {
                 if (onSeparatorDeleteDialog != null) {
                     onSeparatorDeleteDialog.invoke(sep) { onSeparatorDeleted(sep) }
@@ -313,42 +355,8 @@ class AnimeAdapter(
                         .setNegativeButton("Anuluj", null)
                         .show()
                 }
-            })
-    }
-
-    /** Same card grammar as the list overflow menu, so both menus read as one component. */
-    private fun showRowMenu(
-        anchor: View,
-        title: String,
-        deleteLabelRes: Int,
-        showRename: Boolean,
-        onRename: () -> Unit,
-        onDelete: () -> Unit,
-    ) {
-        val ctx  = anchor.context
-        val view = LayoutInflater.from(ctx).inflate(R.layout.popup_row_menu, null)
-        view.findViewById<TextView>(R.id.tvRowTitle).text = title
-        view.findViewById<TextView>(R.id.tvDeleteLabel).setText(deleteLabelRes)
-        androidx.core.widget.ImageViewCompat.setImageTintList(
-            view.findViewById(R.id.ic_rename),
-            android.content.res.ColorStateList.valueOf(tabPrimaryColor(ctx))
+            },
         )
-
-        val density = ctx.resources.displayMetrics.density
-        val popup = PopupWindow(view, (236 * density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, true)
-        popup.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-        popup.elevation = 20f
-        popup.animationStyle = R.style.PopupMenuAnim
-
-        val renameRow = view.findViewById<View>(R.id.row_rename)
-        if (showRename) {
-            renameRow.setOnClickListener { popup.dismiss(); onRename() }
-        } else {
-            renameRow.visibility = View.GONE
-        }
-        view.findViewById<View>(R.id.row_delete).setOnClickListener { popup.dismiss(); onDelete() }
-
-        popup.showAsDropDown(anchor, 0, (6 * density).toInt(), android.view.Gravity.START)
     }
 
     private fun showTierPicker(anchor: View, item: AnimeItem) {

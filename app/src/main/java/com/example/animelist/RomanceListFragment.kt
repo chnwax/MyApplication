@@ -87,6 +87,11 @@ class RomanceListFragment : BaseListFragment() {
                 onImport = { showImportDialog("Importuj do Romansu") },
                 onCopy = { copyToClipboard("=== Lista Romans ===", "Romans Tier List") },
                 onCopyAll = { ListOptionsPopup.copyAllLists(requireContext(), vm) },
+                onCopySelected = {
+                    ListOptionsPopup.showCopyListsPicker(
+                        ThemeManager.themedContextForTab(requireContext(), listType), vm
+                    )
+                },
             )
         }
         countText = v.findViewById(R.id.tvCount)
@@ -97,13 +102,15 @@ class RomanceListFragment : BaseListFragment() {
 
     override fun showSeparatorDialog() {
         if (!isAdded) return
-        val et = EditText(requireContext()).apply {
+        // Romance has its own motyw; the activity context paints this dialog in the General one.
+        val themed = ThemeManager.themedContextForTab(requireContext(), ListType.ROMANCE)
+        val et = EditText(themed).apply {
             hint = "Nazwa separatora (np. TOP, Ulubione...)"
             setPadding(48, 32, 48, 32)
             setTextColor(resources.getColor(R.color.text_primary, null))
             setHintTextColor(resources.getColor(R.color.text_hint, null))
         }
-        MaterialAlertDialogBuilder(requireContext())
+        MaterialAlertDialogBuilder(themed)
             .setTitle("Dodaj separator")
             .setView(et)
             .setPositiveButton("Dodaj") { _, _ ->

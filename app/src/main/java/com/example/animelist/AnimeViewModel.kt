@@ -54,14 +54,17 @@ class AnimeViewModel @Inject constructor(
         .getInt(AnimeAdapter.KEY_BACKDROP_LIMIT, AnimeRepository.BACKDROP_LIMIT)
 
     init {
-        fetchMissingBackdrops(ListType.GENERAL)
-        fetchMissingBackdrops(ListType.ROMANCE)
-        fetchMissingBackdrops(ListType.MANGA)
-        // The flat lists fetch artwork at insert time, but a rate-limited or offline add leaves a
-        // row bare forever otherwise — and with no artwork the ambient backdrop behind the list
-        // never comes up, which reads as a broken flat background.
-        fetchMissingBackdrops(ListType.WATCHLIST)
-        fetchMissingBackdrops(ListType.READLIST)
+        viewModelScope.launch(Dispatchers.IO) {
+            // First: heal position ties older builds left between anime and separators, so every
+            // later rank/top-N computation sees the list exactly as it is drawn.
+            repo.repairAllTierLists()
+            // Sequential, not five parallel sweeps: they all hit the same ~5 req/s API.
+            // The flat lists fetch artwork at insert time, but a rate-limited or offline add leaves
+            // a row bare forever otherwise — and with no artwork the ambient backdrop behind the
+            // list never comes up, which reads as a broken flat background.
+            listOf(ListType.GENERAL, ListType.ROMANCE, ListType.MANGA, ListType.WATCHLIST, ListType.READLIST)
+                .forEach { repo.fetchMissingBackdrops(it, cachedBackdropLimit) }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             backupTrigger.debounce(2000L).collect { backupRepo.doAutoBackup() }
         }
@@ -140,9 +143,10 @@ class AnimeViewModel @Inject constructor(
 
     fun removeSeparator(type: ListType, id: Long) {
         viewModelScope.launch(Dispatchers.IO) {
-            val title = repo.getTitle(id)
-            repo.removeSeparator(id)
-            ActionHistory.add(getApplication(), "🗑 Usunięto separator \"$title\" (${type.label})")
+            // The label comes from the separator row itself — the old lookup searched the anime
+            // table by the separator's id and logged an unrelated title (or "?").
+            val label = repo.removeSeparator(id) ?: return@launch
+            ActionHistory.add(getApplication(), "🗑 Usunięto separator \"$label\" (${type.label})")
             saveAutoBackup()
         }
     }
@@ -184,13 +188,16 @@ class AnimeViewModel @Inject constructor(
         }
     }
 
-    fun importFromText(type: ListType, text: String) {
+    /** [onDone] receives how many rows were added — duplicates of existing titles are skipped. */
+    fun importFromText(type: ListType, text: String, onDone: ((added: Int) -> Unit)? = null) {
         viewModelScope.launch(Dispatchers.IO) {
-            repo.importFromText(type, text)
-            repo.fetchMissingBackdrops(type, cachedBackdropLimit)
-            val count = text.lines().count { it.isNotBlank() }
-            ActionHistory.add(getApplication(), "📥 Zaimportowano $count anime (${type.label})")
+            val added = repo.importFromText(type, text)
+            withContext(Dispatchers.Main) { onDone?.invoke(added) }
+            if (added == 0) return@launch
+            val what = PolishPlural.format(added, "pozycję", "pozycje", "pozycji")
+            ActionHistory.add(getApplication(), "📥 Zaimportowano $what (${type.label})")
             saveAutoBackup()
+            repo.fetchMissingBackdrops(type, cachedBackdropLimit)
         }
     }
 
@@ -202,9 +209,15 @@ class AnimeViewModel @Inject constructor(
         }
     }
 
-    fun addAnimeFromSearch(type: ListType, result: AnimeSearchResult, insertAt: Int? = null, onDone: (() -> Unit)? = null) {
+    fun addAnimeFromSearch(
+        type: ListType,
+        result: AnimeSearchResult,
+        insertAt: Int? = null,
+        enjoymentRating: Int? = null,
+        onDone: (() -> Unit)? = null,
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
-            repo.addAnimeFromSearch(type, result, cachedBackdropLimit, insertAt)
+            repo.addAnimeFromSearch(type, result, cachedBackdropLimit, insertAt, enjoymentRating)
             val posStr = if (insertAt != null) " na poz. $insertAt" else ""
             ActionHistory.add(getApplication(), "➕ Dodano \"${result.titleEn}\" (${type.label}$posStr)")
             saveAutoBackup()
@@ -213,7 +226,7 @@ class AnimeViewModel @Inject constructor(
     }
 
     fun addToWatchlistFromSearch(result: AnimeSearchResult, onDone: (() -> Unit)? = null) =
-        addToFlatListFromSearch(ListType.WATCHLIST, result, onDone)
+        addToFlatListFromSearch(ListType.WATCHLIST, result, onDone = onDone)
 
     /** Appends to a flat list — [ListType.WATCHLIST] or [ListType.READLIST]. */
     fun addToFlatListFromSearch(
@@ -282,6 +295,25 @@ class AnimeViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             repo.renameAnime(item.id, newTitle)
             ActionHistory.add(getApplication(), "✏ Zmieniono nazwę \"${item.title}\" → \"$newTitle\"")
+            saveAutoBackup()
+        }
+    }
+
+    fun updateEnjoymentRating(item: AnimeItem, rating: Int?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.updateEnjoymentRating(item.id, rating)
+            val value = rating?.let { "$it/10" } ?: "brak"
+            ActionHistory.add(getApplication(), "⭐ Ocena przyjemności \"${item.title}\" → $value")
+            saveAutoBackup()
+        }
+    }
+
+    fun updateOpinionNote(item: AnimeItem, note: String?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val normalized = OpinionNotes.normalized(note)
+            repo.updateOpinionNote(item.id, normalized)
+            val action = if (normalized == null) "Usunięto" else "Zmieniono"
+            ActionHistory.add(getApplication(), "✏ $action wyjaśnienie opinii: \"${item.title}\"")
             saveAutoBackup()
         }
     }
@@ -400,9 +432,13 @@ class AnimeViewModel @Inject constructor(
 
     // ── Backup / Restore — delegates to BackupRepository ─────────────────────
 
-    fun exportTotalToUri(uri: android.net.Uri, onResult: (Boolean) -> Unit) {
+    fun exportTotalToUri(
+        uri: android.net.Uri,
+        includeApiKeys: Boolean = false,
+        onResult: (Boolean) -> Unit
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val ok = backupRepo.exportTotalToUri(uri)
+            val ok = backupRepo.exportTotalToUri(uri, includeApiKeys)
             withContext(Dispatchers.Main) { onResult(ok) }
         }
     }
@@ -410,7 +446,21 @@ class AnimeViewModel @Inject constructor(
     fun importTotalFromUri(uri: android.net.Uri, onResult: (ImportResult) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             val result = backupRepo.importTotalFromUri(uri)
+            afterRestore(result)
             withContext(Dispatchers.Main) { onResult(result) }
+        }
+    }
+
+    /**
+     * Backups written by older builds can carry anime/separator position ties and stale tier
+     * labels; normalise them right away, then refill the artwork the restore did not bring along.
+     */
+    private suspend fun afterRestore(result: ImportResult) {
+        if (result !is ImportResult.Success) return
+        repo.repairAllTierLists()
+        ActionHistory.add(getApplication(), "♻ Przywrócono kopię zapasową (${result.count} pozycji)")
+        viewModelScope.launch(Dispatchers.IO) {
+            ListType.entries.forEach { repo.fetchMissingBackdrops(it, cachedBackdropLimit) }
         }
     }
 
@@ -431,6 +481,7 @@ class AnimeViewModel @Inject constructor(
     fun importBackup(filePath: String, onResult: (ImportResult) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             val result = backupRepo.importFromFile(filePath)
+            afterRestore(result)
             withContext(Dispatchers.Main) { onResult(result) }
         }
     }
@@ -438,6 +489,7 @@ class AnimeViewModel @Inject constructor(
     fun importBackupFromUri(uri: android.net.Uri, onResult: (ImportResult) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             val result = backupRepo.importFromUri(uri)
+            afterRestore(result)
             withContext(Dispatchers.Main) { onResult(result) }
         }
     }
@@ -450,12 +502,6 @@ class AnimeViewModel @Inject constructor(
             sepDao.deleteByType(type.name)
             ActionHistory.add(getApplication(), "🗑 Wyczyszczono listę ${type.label}")
             saveAutoBackup()
-        }
-    }
-
-    private fun fetchMissingBackdrops(type: ListType) {
-        viewModelScope.launch(Dispatchers.IO) {
-            repo.fetchMissingBackdrops(type, cachedBackdropLimit)
         }
     }
 
@@ -500,9 +546,9 @@ class AnimeViewModel @Inject constructor(
     fun autoAssignMalIds(onProgress: (current: Int, total: Int) -> Unit,
                          onResult: (assigned: Int) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val allItems = (dao.getByType(ListType.GENERAL.name) +
-                            dao.getByType(ListType.ROMANCE.name) +
-                            dao.getByType(ListType.MANGA.name))
+            // Flat lists too: rows pasted in through "Importuj z tekstu" carry no MAL id, and
+            // without one they never get a score, episode counts or artwork.
+            val allItems = ListType.entries.flatMap { dao.getByType(it.name) }
                 .filter { it.malId == null }
                 .distinctBy { it.id }
             val total = allItems.size

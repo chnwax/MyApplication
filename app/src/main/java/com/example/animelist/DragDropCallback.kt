@@ -51,7 +51,17 @@ class DragDropCallback(
     override fun isItemViewSwipeEnabled() = enableSwipeDelete
 
     override fun getDragDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int =
-        if (viewHolder is NonDraggable) 0 else ItemTouchHelper.UP or ItemTouchHelper.DOWN
+        if (viewHolder is NonDraggable || viewHolder.bindingAdapter !is DragDropAdapter) 0
+        else ItemTouchHelper.UP or ItemTouchHelper.DOWN
+
+    /**
+     * Only list rows swipe. The header (title + all the buttons) sits in the same RecyclerView
+     * through ConcatAdapter, and without this a sideways swipe on the watchlist/readlist flung the
+     * whole header off screen — onSwiped then found no DragDropAdapter and left it gone.
+     */
+    override fun getSwipeDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int =
+        if (viewHolder is NonDraggable || viewHolder.bindingAdapter !is DragDropAdapter) 0
+        else super.getSwipeDirs(recyclerView, viewHolder)
 
     override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
         super.onSelectedChanged(viewHolder, actionState)

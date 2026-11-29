@@ -37,7 +37,7 @@ Fragment → AnimeViewModel → AnimeRepository → AnimeDao (Room) → "anime_d
 
 - `AnimeViewModel` — `AndroidViewModel`; all three lists as `LiveData` sourced from `Flow` via `asLiveData(Dispatchers.IO)`. All mutations go through the ViewModel; fragments never touch the DAO directly.
 - `AnimeRepository` — business logic: backdrop fetching, bulk operations, import/export. Local backdrop images stored in `context.filesDir/backdrops/`.
-- `AnimeDatabase` — Room singleton, version **10**. Always add a `Migration` when changing the schema; never use `fallbackToDestructiveMigration`.
+- `AnimeDatabase` — Room singleton, version **15**. Always add a `Migration` when changing the schema; never use `fallbackToDestructiveMigration`. `exportSchema = false`, so the `MigrationTestHelper`-based tests for v1–10 fail (no schema JSONs); the v11→15 tests build their databases by hand and pass.
 - `JikanService` — stateless OkHttp client; all calls must be dispatched on `Dispatchers.IO`.
 
 ### Settings
@@ -64,19 +64,21 @@ Fragment → AnimeViewModel → AnimeRepository → AnimeDao (Room) → "anime_d
 
 ## Key Data Model
 
-`AnimeItem` (`@Entity` + `@Parcelize`) is the single DB table entity and is reused for all three list types plus inline tier separators:
+`AnimeItem` (`@Entity` + `@Parcelize`) is the row of every list. Tier separators live in their own table, `tier_separators` (`TierSeparator`), since DB v11:
 
-- `listType` — `GENERAL | ROMANCE | WATCHLIST` (stored via `ListTypeConverter`)
-- `position` — 1-based ordering; covers both anime and separators
-- `isSeparator` — `true` for user-placed draggable tier dividers (not real anime)
+- `listType` — `GENERAL | ROMANCE | WATCHLIST | MANGA | READLIST` (stored via `ListTypeConverter`; `isMangaMedium` picks the manga endpoints — MAL manga ids are a separate namespace)
+- `position` — 1-based ordering in a position space **shared with the list's `tier_separators`**
+- `isVisibleToAi`, `enjoymentRating`, `opinionNote` — private signals, used only in copies and AI prompts
 - `malId` — links to Jikan; enables backdrop fetching, score sync, episode info
 - `imageOffsetX/Y` — pan crop focus (0.0–1.0, default 0.5)
 - `backdropUrl` (remote) / `localImagePath` (cached to `filesDir/backdrops/`)
-- `tierLabel` — `SSS | S | A | B | C | D | E | F` or null
+- `tierLabel` — `SSS | S | A | B | C | D | E | F` or null; on lists with separators it is derived from the separator above the row (`TierOrder`)
 
-### Separator filtering invariant
+### Shared position space invariant
 
-**Every counter, spinner, or list that presents anime to the user must filter `!it.isSeparator`.** Separators are `AnimeItem` rows stored in the same DB table alongside real anime. Forgetting this filter causes inflated counts and invalid entries in spinners. Locations where this applies: romance header counter, backup stats, Zdjęcia crop/cover spinners, Anime tab MAL spinner, watchtime calculations in `AnimeViewModel`, `DataSettingsFragment`, and `AnimeRepository`.
+Anime rows and separators share one position sequence per list but live in two tables. Every insert/delete must shift **both** tables (`AnimeDao.addAnimeAtomic`, `deleteAndShiftDown`, `deleteSeparatorAndShiftDown`); appends use `getMaxCombinedPosition`. Shifting only `anime_items` (as older builds did) puts an anime on a separator's number and moves rows across tiers on later edits.
+
+`TierOrder` is the single definition of display order (position ascending, anime before separator on a tie). `AnimeRepository.repairTierOrder()` renumbers a tiered list to 1..N in that order and re-derives `tierLabel`; it runs at startup, after inserts/separator removal and after every restore. Top-N artwork is chosen by rank among anime (`dao.getByType(..).take(limit)` / `countAnimeUpTo`), never by raw `position`.
 
 ## UI Patterns
 
@@ -87,14 +89,14 @@ All three list fragments use `ConcatAdapter` combining a `HeaderAdapter` (single
 ### TierRow sealed class
 
 `AnimeAdapter` maps `List<AnimeItem>` → `List<TierRow>` via `buildRows()`:
-- **With separators**: position-based order; `Separator` rows for `isSeparator=true` items
+- **With separators**: `TierOrder.displayOrder()` interleaves anime and `TierSeparator` rows; ranks count anime only
 - **Without separators** (legacy): auto-groups by `tierLabel` into `Header` rows
 
 Tier header colors (SSS→F) are computed at bind time from `ThemeManager.primaryColor/primaryDimColor` via linear interpolation (`blendColors()`). Romance list retains fixed hue-based tier colors.
 
-### Backdrop image caching
+### Backdrop images
 
-Coil handles network load → `BackdropCache.put()` (LRU, 35% JVM heap). On subsequent `onBindViewHolder` calls the adapter calls `BackdropCache.get()` first — synchronous, no async needed. Clear `BackdropCache.evictAll()` after theme changes that affect image tinting.
+Coil (shared OkHttp client, memory cache + 50 MB disk cache) loads artwork. Local copies live in `filesDir/backdrops/<id>.jpg`; covers picked by hand in `filesDir/backdrop_<id>_<ts>.jpg`. `JikanService.downloadImageToFile` writes to a `.part` file and renames it into place. `AnimeRepository` serialises artwork sweeps with a mutex (Tenrai allows ~5 req/s).
 
 ### Drag-drop
 
@@ -102,11 +104,11 @@ Coil handles network load → `BackdropCache.put()` (LRU, 35% JVM heap). On subs
 
 ### Inline separators
 
-Draggable separator rows are stored as `AnimeItem(isSeparator=true)` in the same DB table. `AnimeAdapter.bindSeparator()` colors them with `ThemeManager.primaryColor()` (general) or fixed pink (romance) and draws the accent bar via `ThemeManager.sectionAccentDrawable()`.
+Draggable separator rows are `TierSeparator` rows (table `tier_separators`). `AnimeAdapter.bindSeparator()` colors them with `ThemeManager.primaryColor()` (general) or fixed pink (romance) and draws the accent bar via `ThemeManager.sectionAccentDrawable()`.
 
 ### AnimeDetailBottomSheet
 
-Tapping a watchlist item opens `AnimeDetailBottomSheet` (a `BottomSheetDialogFragment`). It receives an `AnimeItem` via `ARG_ITEM` parcelable argument. On `onViewCreated` it launches a coroutine to fetch synopsis + streaming sites from Jikan (`Dispatchers.IO`), then auto-translates the synopsis via `JikanService.translateToPolish()` if any API key is available. Guard `_binding == null || !isAdded` before every UI update inside the coroutine.
+Tapping a watchlist item opens `AnimeDetailBottomSheet` (a `BottomSheetDialogFragment`). It receives an `AnimeItem` via `ARG_ITEM` parcelable argument. On `onViewCreated` it launches a coroutine to fetch synopsis + streaming sites (manga: volumes + Polish edition) from Tenrai/AniList (`Dispatchers.IO`). Guard `_binding == null || !isAdded` before every UI update inside the coroutine.
 
 ### WatchlistFragment sort modes
 
@@ -133,7 +135,7 @@ Two providers, user-switchable via `MaterialButtonToggleGroup`:
 | Provider | Recommendation model | Translation model |
 |----------|---------------------|-------------------|
 | Groq | `openai/gpt-oss-120b` | `llama-3.1-8b-instant` |
-| Gemini | `gemini-3.5-flash` | `gemini-3.5-flash` |
+| Gemini | `gemini-3.8-flash` (`AiRepository.GEMINI_MODEL`) | — |
 
 Provider preference persisted in `"anime_ai_prefs"` → `"preferred_provider"`. If selected provider has no key, UI auto-switches to the other. Buttons for providers without keys are disabled.
 
@@ -149,12 +151,13 @@ Response: choices[0].message.content
 
 **Gemini** (unique envelope):
 ```
-POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=<key>
+POST https://generativelanguage.googleapis.com/v1beta/models/<GEMINI_MODEL>:generateContent
+x-goog-api-key: <key>
 Body: {"contents":[{"parts":[{"text":"..."}]}]}
 Response: candidates[0].content.parts[0].text
 ```
 
-Both implemented in `AiRecommendFragment` (`callGroqApi`, `callGeminiApi`). Translation implemented in `JikanService` (`translateWithGroq`, `translateWithGemini`). `JikanService.translateToPolish(text, geminiKey, groqKey)` tries Groq first if key present, else Gemini.
+Both implemented in `AiRepository` (`callGroq`, `callGemini`); `AiRecommendViewModel` falls back to the other provider on transient failures (IO, 429, 5xx). The key is sent in a header, never in the URL.
 
 ### Custom prompts
 
@@ -169,16 +172,17 @@ Both implemented in `AiRecommendFragment` (`callGroqApi`, `callGeminiApi`). Tran
 | `ActionHistory` | `"action_history"` | `"history"` | JSON array, max 25 entries |
 | `AiRecommendFragment` | `"anime_ai_prefs"` | `"preferred_provider"` | `"GROQ"` or `"GEMINI"` |
 | `AiPromptsSettingsFragment` | `"anime_ai_prefs"` | `"custom_prompts"` | JSON array of `{name, text}` |
-| API keys (encrypted) | `"anime_ai_secure"` | `"gemini_api_key"`, `"groq_api_key"` | `EncryptedSharedPreferences` |
+| API keys (encrypted) | `"anime_ai_secure"` | `"gemini_api_key"`, `"groq_api_key"` | `EncryptedSharedPreferences`; excluded from Android backups; in the total ZIP export only when the user opts in |
 
 ## Dependencies
 
 | Purpose | Library |
 |---------|---------|
 | Image loading | Coil 2.6 |
-| Networking | OkHttp 4.12 |
-| JSON | Gson 2.11 + `org.json` (ActionHistory) |
+| Networking | OkHttp 4.12 + Retrofit 2.11 (Tenrai, Jikan-v4 schema); AniList GraphQL via raw OkHttp |
+| JSON | Moshi 1.15 (Retrofit) + `org.json` (backups, AI, AniList) |
 | Database | Room 2.6 |
 | Lifecycle | AndroidX ViewModel + LiveData (lifecycle-ktx 2.8) |
 | UI | Material 1.12, ViewPager2, RecyclerView, ConstraintLayout |
 | Crypto | `androidx.security:security-crypto` (EncryptedSharedPreferences) |
+| DI / background | Hilt 2.51, WorkManager 2.9 (`EpisodeRefreshWorker`, daily) |

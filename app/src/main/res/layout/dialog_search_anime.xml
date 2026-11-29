@@ -95,7 +95,7 @@
                     android:background="@null"
                     android:gravity="center"
                     android:hint="@string/hint_pozycja_hash"
-                    android:inputType="numberSigned"
+                    android:inputType="number"
                     android:singleLine="true"
                     android:textColor="@color/text_primary"
                     android:textColorHint="@color/text_hint"
@@ -133,6 +133,27 @@
                 app:iconTint="@color/bg_deep" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/tilEnjoymentRating"
+        style="@style/Input.AnimeApp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:hint="@string/hint_ocena_przyjemnosci"
+        app:endIconMode="dropdown_menu"
+        app:helperText="@string/msg_ocena_przyjemnosci">
+
+        <com.google.android.material.textfield.MaterialAutoCompleteTextView
+            android:id="@+id/dropdownEnjoymentRating"
+            style="@style/Input.AnimeApp.EditText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:autofillHints="none"
+            android:cursorVisible="false"
+            android:inputType="none"
+            android:singleLine="true" />
+    </com.google.android.material.textfield.TextInputLayout>
 
     <!-- Status -->
     <TextView

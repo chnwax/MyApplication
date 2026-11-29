@@ -174,6 +174,11 @@ open class WatchlistFragment : Fragment() {
                     onImport = { showImportDialog() },
                     onCopy = { copyToClipboard() },
                     onCopyAll = { ListOptionsPopup.copyAllLists(requireContext(), vm) },
+                    onCopySelected = {
+                        ListOptionsPopup.showCopyListsPicker(
+                            ThemeManager.themedContextForTab(requireContext(), listType), vm
+                        )
+                    },
                     showAiVisibility = listType == ListType.WATCHLIST,
                     onAiVisibility = { showAiVisibilityDialog() },
                 )
@@ -205,6 +210,8 @@ open class WatchlistFragment : Fragment() {
         // initial focus to a row scrolls that row fully into view. Parity with BaseListFragment,
         // which blocks it for the same reason on the tier lists.
         binding.rvWatchlist.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        // Same reason as BaseListFragment: no full-list focus veil after a Back gesture / key.
+        binding.rvWatchlist.defaultFocusHighlightEnabled = false
         binding.rvWatchlist.adapter = concatAdapter
         binding.rvWatchlist.setHasFixedSize(false)
         binding.rvWatchlist.itemAnimator = null
@@ -228,7 +235,10 @@ open class WatchlistFragment : Fragment() {
 
         items.observe(viewLifecycleOwner) { list ->
             rawList = list
-            applySort()
+            // Data-driven refresh must not cancel a drag in progress: the status refresh writes a
+            // row every few hundred ms, and a forced submit mid-drag reset the drag state so the
+            // drop committed an order built from a stale snapshot.
+            applySort(force = false)
             binding.tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
             updateCountText()
             binding.rvWatchlist.post { syncAmbient() }
@@ -247,7 +257,8 @@ open class WatchlistFragment : Fragment() {
         AmbientBackdrop.show(b.ivAmbient, item)
     }
 
-    private fun applySort() {
+    /** [force] = the user changed the sort mode; data emissions pass false and respect a drag. */
+    private fun applySort(force: Boolean = true) {
         val sorted = when (sortMode) {
             SortMode.MANUAL     -> rawList
             SortMode.SCORE_DESC -> rawList.sortedByDescending { it.malScore ?: -1.0 }
@@ -264,8 +275,7 @@ open class WatchlistFragment : Fragment() {
             itemTouchHelper?.attachToRecyclerView(null)
         }
 
-        // Submit sorted list directly — bypass isDragging guard via submitList
-        adapter?.submitListForced(sorted)
+        if (force) adapter?.submitListForced(sorted) else adapter?.updateItems(sorted)
         adapter?.setDragEnabled(inManual)
     }
 
@@ -343,6 +353,9 @@ open class WatchlistFragment : Fragment() {
 
         // Flat lists have no manual position — hide that field.
         dialogView.findViewById<View>(R.id.cardPosition).visibility = View.GONE
+        // Watchlist/readlist contain titles not consumed yet, so a personal enjoyment rating
+        // is intentionally unavailable here.
+        dialogView.findViewById<View>(R.id.tilEnjoymentRating).visibility = View.GONE
 
         dialogView.findViewById<TextView>(R.id.tvSearchEyebrow).setText(searchEyebrowRes)
         dialogView.findViewById<TextView>(R.id.tvSearchTitle).setText(searchTitleRes)
@@ -379,22 +392,32 @@ open class WatchlistFragment : Fragment() {
             dialog.dismiss()
         }
 
+        var searchToken = 0
         fun doSearch() {
             val query = etSearch.text?.toString()?.trim() ?: return
             if (query.isEmpty()) return
+            // A new query invalidates the previous pick. "Dodaj" used to stay armed with a title
+            // from the earlier result list — no longer on screen — and added that instead; an
+            // empty result also left the old list showing under "Brak wyników".
+            selected = null
+            addButton?.isEnabled = false
+            searchAdapter.submitList(emptyList())
+            (etSearch.context.getSystemService(Context.INPUT_METHOD_SERVICE)
+                as android.view.inputmethod.InputMethodManager)
+                .hideSoftInputFromWindow(etSearch.windowToken, 0)
+            etSearch.clearFocus()
             tvStatus.text = "Szukanie…"
             tvStatus.visibility = View.VISIBLE
             btnSearch.isEnabled = false
+            val token = ++searchToken
             vm.searchForList(listType, query) { results ->
+                if (token != searchToken) return@searchForList   // a newer query is in flight
                 btnSearch.isEnabled = true
                 when {
-                    results == null   -> {
-                        tvStatus.text = "Błąd połączenia — sprawdź internet"
-                        searchAdapter.submitList(emptyList())
-                    }
-                    results.isEmpty() -> tvStatus.text = "Brak wyników dla \"$query\""
+                    results == null   -> tvStatus.text = "Błąd połączenia — sprawdź internet"
+                    results.isEmpty() -> tvStatus.text = "Brak wyników dla „$query”"
                     else -> {
-                        tvStatus.text = "${results.size} wyników"
+                        tvStatus.text = PolishPlural.format(results.size, "wynik", "wyniki", "wyników")
                         searchAdapter.submitList(results)
                     }
                 }
@@ -409,21 +432,15 @@ open class WatchlistFragment : Fragment() {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    /**
+     * Immediate delete + "Cofnij", as before the redesign. The confirmation dialog the redesign
+     * put in front of swipe/delete was rejected by the user ("ochydne"); undo already re-inserts
+     * the row at its old position.
+     */
     private fun showDeleteConfirmation(item: AnimeItem) {
         if (!isAdded) return
-        activeDialog?.dismiss()
-        activeDialog = ConfirmDeleteDialog.show(
-            context = ThemeManager.themedContextForTab(requireContext(), listType),
-            itemTitle = item.title,
-        ) {
-            if (!isAdded) return@show
-            vm.removeFromFlatList(listType, item.id)
-            com.google.android.material.snackbar.Snackbar
-                .make(binding.root, "Usunięto: ${item.title}", com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
-                .setDuration(5000)
-                .setAction("Cofnij") { vm.undoLastDelete() }
-                .show()
-        }.also { it.setOnDismissListener { activeDialog = null } }
+        vm.removeFromFlatList(listType, item.id)
+        UndoSnackbar.show(binding.root, "Usunięto: ${item.title}") { vm.undoLastDelete() }
     }
 
     /** Checked rows are excluded from every recommendation and AI-chat prompt. */
@@ -478,11 +495,12 @@ open class WatchlistFragment : Fragment() {
             .setPositiveButton("Importuj") { _, _ ->
                 val text = etText.text.toString()
                 if (text.isBlank()) return@setPositiveButton
-                vm.importFromText(listType, text)
-                val count = text.lines().filter { it.isNotBlank() }.size
-                if (isAdded) Toast.makeText(
-                    ctx, "Zaimportowano $count ${unitLabel(count)}!", Toast.LENGTH_SHORT
-                ).show()
+                val appCtx = requireContext().applicationContext
+                vm.importFromText(listType, text) { added ->
+                    val msg = if (added == 0) "Nic nie dodano — te tytuły są już na liście"
+                              else "Zaimportowano $added ${unitLabel(added)}"
+                    Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
+                }
             }
             .setNegativeButton("Anuluj", null)
             .show()
@@ -493,31 +511,19 @@ open class WatchlistFragment : Fragment() {
     private fun showFindDialog() {
         if (!isAdded) return
         val themed = ThemeManager.themedContextForTab(requireContext(), listType)
-        val dialogView = LayoutInflater.from(themed)
-            .inflate(R.layout.dialog_find_anime, null)
-        val et = dialogView.findViewById<EditText>(R.id.etFind)
-        MaterialAlertDialogBuilder(themed)
-            .setView(dialogView)
-            .setPositiveButton("Szukaj") { _, _ ->
-                val query = et.text.toString().trim()
-                if (query.isEmpty()) return@setPositiveButton
-                val list = adapter?.currentList ?: return@setPositiveButton
-                val index = list.indexOfFirst { it.title.contains(query, ignoreCase = true) }
-                if (index != -1) {
-                    val lm = binding.rvWatchlist.layoutManager as? LinearLayoutManager
-                    lm?.scrollToPositionWithOffset(index, 0)
-                } else {
-                    Toast.makeText(requireContext(), "Nie znaleziono: $query", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNegativeButton("Anuluj", null)
-            .create()
-            .also { ListOptionsPopup.applyBorderedBackground(it, themed); it.show() }
-        et.postDelayed({
-            val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE)
-                    as android.view.inputmethod.InputMethodManager
-            imm.showSoftInput(et, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
-        }, 100)
+        activeDialog?.dismiss()
+        activeDialog = FindInListDialog.show(themed) { query ->
+            // currentList is the order on screen, so this also works in the sorted modes.
+            val index = adapter?.currentList?.indexOfFirst { it.matchesQuery(query) } ?: -1
+            val lm = _binding?.rvWatchlist?.layoutManager as? LinearLayoutManager
+            if (index < 0 || lm == null) return@show false
+            // +1: the header adapter occupies the first slot of the ConcatAdapter.
+            lm.scrollToPositionWithOffset(index + 1, 0)
+            _binding?.rvWatchlist?.post { syncAmbient() }
+            true
+        }.also { dialog ->
+            dialog.setOnDismissListener { if (activeDialog === dialog) activeDialog = null }
+        }
     }
 
     // ── Copy to clipboard ─────────────────────────────────────────────────────

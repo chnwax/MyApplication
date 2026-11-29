@@ -8,6 +8,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,6 +31,62 @@ class AnimeRepository @Inject constructor(
         context.filesDir.resolve("backdrops").also { it.mkdirs() }
     }
 
+    /**
+     * Serialises structural edits (insert / delete / reorder / repair) of the shared position
+     * space. Never held across a network call.
+     */
+    private val structureMutex = Mutex()
+
+    /**
+     * One backdrop sweep at a time. Startup, every add, delete and reorder each start a sweep;
+     * run concurrently they downloaded the same item twice into the same `<id>.jpg` and doubled
+     * the request rate against Tenrai's ~5 req/s limit.
+     */
+    private val backdropMutex = Mutex()
+
+    /** Lists whose rows interleave with tier separators. */
+    private val tieredTypes = listOf(ListType.GENERAL, ListType.ROMANCE, ListType.MANGA)
+
+    /**
+     * Renumbers a tiered list in its current display order and re-derives tier labels from the
+     * separators. Idempotent and cheap (no writes when nothing changed); repairs position ties
+     * left behind by older builds, which shifted only the anime table on insert/delete.
+     */
+    suspend fun repairTierOrder(type: ListType) = structureMutex.withLock { repairTierOrderLocked(type) }
+
+    suspend fun repairAllTierLists() = tieredTypes.forEach { repairTierOrder(it) }
+
+    private suspend fun repairTierOrderLocked(type: ListType) {
+        if (type !in tieredTypes) return
+        val anime = dao.getByType(type.name)
+        val seps  = sepDao.getByType(type.name)
+        val fixed = TierOrder.normalize(anime, seps)
+        val changedAnime = fixed.changedAnime(anime)
+        val changedSeps  = fixed.changedSeparators(seps)
+        if (changedAnime.isNotEmpty() || changedSeps.isNotEmpty()) {
+            dao.applyTierOrder(changedAnime, changedSeps)
+        }
+    }
+
+    /** True when the row at [position] is among the first [limit] anime (separators excluded). */
+    private suspend fun isWithinTop(type: ListType, position: Int, limit: Int): Boolean =
+        dao.countAnimeUpTo(type.name, position) <= limit
+
+    /** Right endpoint for the medium: manga MAL ids live in their own namespace. */
+    private suspend fun backdropUrlFor(type: ListType, malId: Int?, title: String): String? = when {
+        type.isMangaMedium && malId != null -> jikan.fetchMangaBackdropUrlById(malId)
+        type.isMangaMedium                  -> jikan.fetchMangaBackdropUrl(title)
+        malId != null                       -> jikan.fetchBackdropUrlById(malId)
+        else                                -> jikan.fetchBackdropUrl(title)
+    }
+
+    private suspend fun downloadBackdrop(id: Long, url: String) {
+        val destFile = backdropsDir.resolve("${id}.jpg")
+        if (jikan.downloadImageToFile(url, destFile)) {
+            dao.updateLocalImagePath(id, destFile.absolutePath)
+        }
+    }
+
     fun observeGeneral():  Flow<List<AnimeItem>> = dao.observeByType(ListType.GENERAL.name)
     fun observeRomance():  Flow<List<AnimeItem>> = dao.observeByType(ListType.ROMANCE.name)
     fun observeWatchlist():Flow<List<AnimeItem>> = dao.observeByType(ListType.WATCHLIST.name)
@@ -38,38 +96,51 @@ class AnimeRepository @Inject constructor(
     fun observeRomanceSeparators():  Flow<List<TierSeparator>> = sepDao.observeByType(ListType.ROMANCE.name)
     fun observeMangaSeparators():    Flow<List<TierSeparator>> = sepDao.observeByType(ListType.MANGA.name)
 
-    suspend fun addSeparator(type: ListType, label: String): Long {
-        val animeMax = dao.getMaxPosition(type.name)
-        val sepMax   = sepDao.getMaxPosition(type.name)
-        val nextPos  = maxOf(animeMax, sepMax) + 1
-        return sepDao.insert(TierSeparator(id = 0, listType = type, position = nextPos, label = label))
+    suspend fun addSeparator(type: ListType, label: String): Long = structureMutex.withLock {
+        val nextPos = dao.getMaxCombinedPosition(type.name) + 1
+        sepDao.insert(TierSeparator(id = 0, listType = type, position = nextPos, label = label))
     }
 
-    suspend fun removeSeparator(id: Long) {
-        sepDao.deleteById(id)
+    /** Returns the removed separator's label (for the history log), or null if it was gone. */
+    suspend fun removeSeparator(id: Long): String? = structureMutex.withLock {
+        val removed = dao.deleteSeparatorAndShiftDown(id) ?: return@withLock null
+        // Rows of the removed tier now belong to the tier above — keep their stored label honest.
+        repairTierOrderLocked(removed.listType)
+        removed.label
     }
 
-    suspend fun addAnime(type: ListType, title: String, position: Int): Long {
-        val maxPos    = dao.getMaxPosition(type.name)
+    suspend fun addAnime(type: ListType, title: String, position: Int): Long = structureMutex.withLock {
+        val maxPos    = dao.getMaxCombinedPosition(type.name)
         val insertPos = position.coerceIn(1, maxPos + 1)
-        return dao.addAnimeAtomic(
+        val id = dao.addAnimeAtomic(
             type.name,
-            AnimeItem(id = 0, title = title, position = insertPos, listType = type),
+            AnimeItem(
+                id = 0,
+                title = title,
+                position = insertPos,
+                listType = type,
+                opinionNote = OpinionNotes.find(type, title),
+            ),
             insertPos
         )
+        repairTierOrderLocked(type)
+        id
     }
 
     suspend fun removeAnime(type: ListType, id: Long) {
-        val target = dao.getByType(type.name).firstOrNull { it.id == id } ?: return
-        dao.deleteAndShiftDown(target)
-        deleteLocalImage(target.id)
+        val target = structureMutex.withLock {
+            val target = dao.getById(id)?.takeIf { it.listType == type } ?: return
+            dao.deleteAndShiftDown(target)
+            target
+        }
+        deleteLocalImage(target)
     }
 
     suspend fun reorderList(
         type: ListType,
         anime: List<AnimeItem>,
         separators: List<TierSeparator>
-    ) {
+    ) = structureMutex.withLock {
         val currentAnime = dao.getByType(type.name).associateBy { it.id }
         val animeUpdates = anime.mapIndexedNotNull { _, item ->
             if (currentAnime[item.id]?.position != item.position) item.id to item.position else null
@@ -87,16 +158,28 @@ class AnimeRepository @Inject constructor(
         }
     }
 
-    suspend fun importFromText(type: ListType, text: String) {
+    /** Appends the new titles and returns how many were actually added (duplicates skipped). */
+    suspend fun importFromText(type: ListType, text: String): Int = structureMutex.withLock {
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        if (lines.isEmpty()) return
+        if (lines.isEmpty()) return@withLock 0
         val existingTitles = dao.getByType(type.name).map { it.title.trim().lowercase() }.toHashSet()
-        val newLines = lines.filter { it.lowercase() !in existingTitles }
-        if (newLines.isEmpty()) return
-        val nextPos = dao.getMaxPosition(type.name) + 1
+        // distinctBy: the same title pasted twice must not become two rows either.
+        val newLines = lines.filter { it.lowercase() !in existingTitles }.distinctBy { it.lowercase() }
+        if (newLines.isEmpty()) return@withLock 0
+        // After the last row of either kind, so imports land in the bottom tier, not on a
+        // separator's number.
+        val nextPos = dao.getMaxCombinedPosition(type.name) + 1
         dao.insertAll(newLines.mapIndexed { i, line ->
-            AnimeItem(id = 0, title = line, position = nextPos + i, listType = type)
+            AnimeItem(
+                id = 0,
+                title = line,
+                position = nextPos + i,
+                listType = type,
+                opinionNote = OpinionNotes.find(type, line),
+            )
         })
+        repairTierOrderLocked(type)
+        newLines.size
     }
 
     suspend fun updateMalScore(id: Long, score: Double) = dao.updateMalScore(id, score)
@@ -135,7 +218,7 @@ class AnimeRepository @Inject constructor(
             titleJp = result.titleJp.ifBlank { null },
             totalEpisodes = result.episodes,
             episodeDuration = result.durationMin,
-            malScore = result.score
+            malScore = result.score,
         )
         val id = dao.insert(item)
         // The search that produced `result` landed a moment ago; firing the backdrop lookup
@@ -148,30 +231,38 @@ class AnimeRepository @Inject constructor(
             ?: result.imageUrl
         if (url != null) {
             dao.updateBackdropUrl(id, url)
-            val destFile = backdropsDir.resolve("${id}.jpg")
-            if (jikan.downloadImageToFile(url, destFile)) {
-                dao.updateLocalImagePath(id, destFile.absolutePath)
-            }
+            downloadBackdrop(id, url)
         }
         return id
     }
 
     suspend fun removeFromWatchlist(id: Long) = removeAnime(ListType.WATCHLIST, id)
 
-    suspend fun reAddItem(item: AnimeItem) {
+    /**
+     * Undo of [removeAnime]. The delete closed the gap in both tables, so re-inserting at the old
+     * position (shifting both tables again) restores the exact previous layout.
+     */
+    suspend fun reAddItem(item: AnimeItem) = structureMutex.withLock {
         dao.addAnimeAtomic(
             item.listType.name,
             item.copy(id = 0),
             item.position
         )
+        repairTierOrderLocked(item.listType)
     }
 
     // ── Backdrop fetching ─────────────────────────────────────────────────────
 
-    suspend fun fetchMissingBackdrops(type: ListType, limit: Int = BACKDROP_LIMIT) {
-        val missing = dao.getTopNWithoutBackdrop(type.name, limit)
+    /**
+     * Downloads artwork for the first [limit] anime of the list. "First" is by rank, not by raw
+     * position: separators occupy position numbers too, so `position <= limit` used to skip the
+     * last few hero rows of any list with tier dividers in its top section.
+     */
+    suspend fun fetchMissingBackdrops(type: ListType, limit: Int = BACKDROP_LIMIT) = backdropMutex.withLock {
+        val missing = dao.getByType(type.name)
+            .take(limit)
             .filter { it.localImagePath == null || !java.io.File(it.localImagePath).exists() }
-        if (missing.isEmpty()) return
+        if (missing.isEmpty()) return@withLock
 
         missing.chunked(2).forEachIndexed { batchIndex, batch ->
             // Batch fires 2 fetches concurrently, so gap = 2× the single-call spacing.
@@ -181,23 +272,11 @@ class AnimeRepository @Inject constructor(
                     async {
                         try {
                             withTimeout(30_000L) {
-                                val url: String? = if (item.backdropUrl != null) {
-                                    item.backdropUrl
-                                } else {
-                                    val fetched = when {
-                                        item.malId == null -> jikan.fetchBackdropUrl(item.title)
-                                        type.isMangaMedium ->
-                                            jikan.fetchMangaBackdropUrlById(item.malId)
-                                        else -> jikan.fetchBackdropUrlById(item.malId)
+                                val url: String? = item.backdropUrl
+                                    ?: backdropUrlFor(type, item.malId, item.title).also { fetched ->
+                                        dao.updateBackdropUrl(item.id, fetched)
                                     }
-                                    dao.updateBackdropUrl(item.id, fetched)
-                                    fetched
-                                }
-                                if (url != null) {
-                                    val destFile = backdropsDir.resolve("${item.id}.jpg")
-                                    val ok = jikan.downloadImageToFile(url, destFile)
-                                    if (ok) dao.updateLocalImagePath(item.id, destFile.absolutePath)
-                                }
+                                if (url != null) downloadBackdrop(item.id, url)
                             }
                         } catch (_: TimeoutCancellationException) { }
                     }
@@ -207,20 +286,13 @@ class AnimeRepository @Inject constructor(
     }
 
     suspend fun updateMalId(item: AnimeItem, malId: Int?, backdropLimit: Int = BACKDROP_LIMIT) {
-        deleteLocalImage(item.id)
+        deleteLocalImage(item)
         dao.updateMalId(item.id, malId)
-        if (item.position <= backdropLimit) {
-            val url = if (malId != null) {
-                jikan.fetchBackdropUrlById(malId)
-            } else {
-                jikan.fetchBackdropUrl(item.title)
-            }
+        val current = dao.getById(item.id) ?: return
+        if (isWithinTop(current.listType, current.position, backdropLimit)) {
+            val url = backdropUrlFor(current.listType, malId, current.title)
             dao.updateBackdropUrl(item.id, url)
-            if (url != null) {
-                val destFile = backdropsDir.resolve("${item.id}.jpg")
-                val ok = jikan.downloadImageToFile(url, destFile)
-                if (ok) dao.updateLocalImagePath(item.id, destFile.absolutePath)
-            }
+            if (url != null) downloadBackdrop(item.id, url)
         }
     }
 
@@ -381,8 +453,16 @@ class AnimeRepository @Inject constructor(
         }
     }
 
-    private fun deleteLocalImage(id: Long) {
-        backdropsDir.resolve("${id}.jpg").takeIf { it.exists() }?.delete()
+    /**
+     * Removes the auto-fetched `<id>.jpg` and, when the user picked a cover by hand, that file too
+     * (it lives at `filesDir/backdrop_<id>_<ts>.jpg` and used to be orphaned forever). Only files
+     * inside the app's own storage are touched.
+     */
+    private fun deleteLocalImage(item: AnimeItem) {
+        backdropsDir.resolve("${item.id}.jpg").takeIf { it.exists() }?.delete()
+        item.localImagePath?.let { java.io.File(it) }
+            ?.takeIf { it.exists() && it.canonicalPath.startsWith(context.filesDir.canonicalPath) }
+            ?.delete()
     }
 
     suspend fun updateLocalImagePath(id: Long, path: String) {
@@ -393,13 +473,27 @@ class AnimeRepository @Inject constructor(
         dao.updateTierLabel(id, tierLabel)
     }
 
+    suspend fun updateEnjoymentRating(id: Long, rating: Int?) {
+        require(EnjoymentRating.isValid(rating)) { "Enjoyment rating must be 1..10" }
+        dao.updateEnjoymentRating(id, rating)
+    }
+
+    suspend fun updateOpinionNote(id: Long, note: String?) {
+        dao.updateOpinionNote(id, OpinionNotes.normalized(note))
+    }
+
     /**
      * Adds to GENERAL or ROMANCE list from a search result — pre-fills malId, titles,
      * episode info, and fetches a backdrop image.
      */
-    suspend fun addAnimeFromSearch(type: ListType, result: AnimeSearchResult, backdropLimit: Int, insertAt: Int? = null): Long {
-        val maxPos    = dao.getMaxPosition(type.name) + 1
-        val insertPos = if (insertAt != null) insertAt.coerceIn(1, maxPos) else maxPos
+    suspend fun addAnimeFromSearch(
+        type: ListType,
+        result: AnimeSearchResult,
+        backdropLimit: Int,
+        insertAt: Int? = null,
+        enjoymentRating: Int? = null,
+    ): Long {
+        require(EnjoymentRating.isValid(enjoymentRating)) { "Enjoyment rating must be 1..10" }
 
         val isOngoing: Boolean? = when {
             result.status.contains("Airing", ignoreCase = true) &&
@@ -414,35 +508,40 @@ class AnimeRepository @Inject constructor(
             jikan.fetchEpisodesAiredCount(result.malId)
         } else null
 
-        val item = AnimeItem(
-            id = 0,
-            title = result.titleEn.ifBlank { result.titleJp },
-            position = insertPos,
-            listType = type,
-            malId = result.malId,
-            titleEn = result.titleEn.ifBlank { null },
-            titleJp = result.titleJp.ifBlank { null },
-            totalEpisodes = result.episodes,
-            episodeDuration = result.durationMin,
-            isOngoing = isOngoing,
-            episodesAired = episodesAired
-        )
-        // Shift existing items down if inserting at a specific position
-        val id = if (insertAt != null && insertPos < maxPos) {
-            dao.addAnimeAtomic(type.name, item, insertPos)
-        } else {
-            dao.insert(item)
+        val (id, insertPos) = structureMutex.withLock {
+            // Computed under the lock: positions may have moved while the episode lookup ran.
+            val endPos    = dao.getMaxCombinedPosition(type.name) + 1
+            val insertPos = insertAt?.coerceIn(1, endPos) ?: endPos
+            val item = AnimeItem(
+                id = 0,
+                title = result.titleEn.ifBlank { result.titleJp },
+                position = insertPos,
+                listType = type,
+                malId = result.malId,
+                titleEn = result.titleEn.ifBlank { null },
+                titleJp = result.titleJp.ifBlank { null },
+                totalEpisodes = result.episodes,
+                episodeDuration = result.durationMin,
+                isOngoing = isOngoing,
+                episodesAired = episodesAired,
+                enjoymentRating = enjoymentRating,
+                opinionNote = OpinionNotes.find(type, result.titleEn.ifBlank { result.titleJp }),
+            )
+            // Shifts both anime and separators at/after insertPos, so the new row lands exactly
+            // where the user asked and nothing else changes tier.
+            val newId = dao.addAnimeAtomic(type.name, item, insertPos)
+            // A row inserted under a separator belongs to that tier — record it now instead of
+            // leaving tierLabel null until the next drag (the AI prompt and "copy all" read it).
+            repairTierOrderLocked(type)
+            newId to (dao.getById(newId)?.position ?: insertPos)
         }
-        if (insertPos <= backdropLimit) {
+        if (isWithinTop(type, insertPos, backdropLimit)) {
             delay(TENRAI_REQUEST_SPACING_MS)
             val url = if (result.isManga) jikan.fetchMangaBackdropUrlById(result.malId)
                       else jikan.fetchBackdropUrlById(result.malId)
             if (url != null) {
                 dao.updateBackdropUrl(id, url)
-                val destFile = backdropsDir.resolve("${id}.jpg")
-                if (jikan.downloadImageToFile(url, destFile)) {
-                    dao.updateLocalImagePath(id, destFile.absolutePath)
-                }
+                downloadBackdrop(id, url)
             }
         }
         return id

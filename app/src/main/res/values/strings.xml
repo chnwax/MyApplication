@@ -33,6 +33,14 @@
     <string name="menu_import">Import</string>
     <string name="menu_kopiuj_liste">Kopiuj listę</string>
     <string name="menu_kopiuj_wszystkie">Kopiuj wszystkie listy</string>
+    <string name="menu_kopiuj_wybrane">Kopiuj wybrane listy…</string>
+    <string name="label_schowek">SCHOWEK</string>
+    <string name="title_kopiuj_listy">Kopiuj listy</string>
+    <string name="msg_kopiuj_listy_hint">Zaznacz listy, które mają trafić do schowka.</string>
+    <string name="action_kopiuj">Kopiuj</string>
+    <string name="label_zmiana_nazwy">ZMIANA NAZWY</string>
+    <string name="hint_nowa_nazwa">Nowa nazwa</string>
+    <string name="msg_nazwa_pusta">Nazwa nie może być pusta</string>
     <string name="menu_widocznosc_ai">Widoczność dla AI</string>
     <string name="title_ukryj_przed_ai">Ukryj przed AI</string>
     <string name="label_ai_ukryte">AI UKRYTE</string>
@@ -40,6 +48,8 @@
 
     <!-- Row long-press menu -->
     <string name="menu_zmien_nazwe">Zmień nazwę</string>
+    <string name="menu_ocen_przyjemnosc">Oceń przyjemność</string>
+    <string name="menu_wyjasnienie_opinii">Wyjaśnienie opinii</string>
     <string name="menu_usun">Usuń</string>
     <string name="menu_usun_separator">Usuń separator</string>
 
@@ -134,6 +144,13 @@
     <string name="msg_usuniecie_cofniesz">Zaraz po usunięciu pojawi się przycisk „Cofnij”.</string>
     <string name="action_anuluj">Anuluj</string>
     <string name="action_zapisz">Zapisz</string>
+    <string name="hint_ocena_przyjemnosci">Ocena przyjemności 1–10 (opcjonalna)</string>
+    <string name="msg_ocena_przyjemnosci">1 = wcale mi się nie podobało · 10 = podobało mi się maksymalnie</string>
+    <string name="title_ocena_przyjemnosci">Ocena: %1$s</string>
+    <string name="title_wyjasnienie_opinii">Wyjaśnienie: %1$s</string>
+    <string name="hint_wyjasnienie_opinii">Dlaczego tytuł znajduje się w tym miejscu?</string>
+    <string name="msg_wyjasnienie_opinii">Notatka pozostaje ukryta na liście. Jest dodawana tylko podczas kopiowania tier listy i do kontekstu wysyłanego AI.</string>
+    <string name="action_usun_wyjasnienie">Usuń opis</string>
     <string name="label_separator">SEPARATOR</string>
     <string name="title_usunac_separator">Usunąć separator?</string>
     <string name="cd_przewin_na_koniec">Przewiń na koniec listy</string>
@@ -210,7 +227,7 @@
     <string name="msg_auto_assign_desc">Automatycznie wyszukuje i przypisuje MAL ID dla wszystkich anime bez ID (na podstawie tytułu).</string>
     <string name="action_uruchom_auto">Uruchom auto-przypisanie</string>
     <string name="label_total_export">PEŁNY EKSPORT</string>
-    <string name="msg_total_export_desc">Eksportuje wszystko: anime, zdjęcia, pozycje kadrów, klucze API, motywy i prompty. Format: plik ZIP.</string>
+    <string name="msg_total_export_desc">Eksportuje wszystko: listy, zdjęcia (także wybrane ręcznie okładki), pozycje kadrów, motywy i prompty. Klucze API tylko na życzenie. Format: plik ZIP.</string>
     <string name="action_total_export">Pełny eksport (ZIP)</string>
     <string name="action_total_import">Przywróć z pełnego eksportu (ZIP)</string>
     <string name="label_statusy_emisji">STATUSY EMISJI</string>

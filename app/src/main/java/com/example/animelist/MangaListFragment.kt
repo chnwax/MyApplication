@@ -95,13 +95,20 @@ class MangaListFragment : BaseListFragment() {
                     onImport = { showImportDialog("Importuj do Mangi") },
                     onCopy = { copyToClipboard("=== Lista Manga ===", "Manga Tier List") },
                     onCopyAll = { ListOptionsPopup.copyAllLists(requireContext(), vm) },
+                    onCopySelected = {
+                        ListOptionsPopup.showCopyListsPicker(
+                            ThemeManager.themedContextForTab(requireContext(), listType), vm
+                        )
+                    },
                 )
             }
         }
         countText = v.findViewById(R.id.tvCount)
         countText?.setTextColor(accent)
-        countText?.text = "${vm.mangaList.value?.size ?: 0} mang"
+        countText?.text = countLabel(vm.mangaList.value?.size ?: 0)
     }
+
+    override fun countLabel(count: Int): String = PolishPlural.format(count, "manga", "mangi", "mang")
 
     override fun showSeparatorDialog() {
         if (!isAdded) return

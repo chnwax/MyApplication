@@ -127,6 +127,9 @@ class BackupSettingsFragment : BaseSettingsFragment() {
         _binding = null
     }
 
-    private fun snack(msg: String) =
-        Snackbar.make(requireView(), msg, Snackbar.LENGTH_SHORT).show()
+    /** Results arrive after IO work; the view may be gone by then (another settings tab opened). */
+    private fun snack(msg: String) {
+        val v = view ?: return
+        Snackbar.make(v, msg, Snackbar.LENGTH_SHORT).show()
+    }
 }

@@ -33,7 +33,7 @@ class AiRecommendViewModel @Inject constructor(
     var targetMedium     = TargetMedium.ANIME
     var includeWatchlist = true
     var includeReadlist  = true
-    var aiProvider       = AiProvider.GROQ
+    var aiProvider       = AiProvider.GEMINI
 
     fun recommend(
         groqKey: String?,
@@ -53,11 +53,7 @@ class AiRecommendViewModel @Inject constructor(
                 generalItems, romanceItems, mangaItems, watchlistItems, readlistItems,
                 sourceMode, targetMedium, includeWatchlist, includeReadlist, count, customTemplate
             )
-            val raw = when {
-                !groqKey.isNullOrBlank()   -> repo.callGroq(groqKey, prompt)
-                !geminiKey.isNullOrBlank() -> repo.callGemini(geminiKey, prompt)
-                else -> Result.failure(Exception("No API key"))
-            }
+            val raw = callAiWithFallback(groqKey, geminiKey, prompt, targetMedium)
             isLoading.value = false
             result.value = raw.mapCatching { repo.parseResults(it) }
         }
@@ -80,13 +76,38 @@ class AiRecommendViewModel @Inject constructor(
                 question, generalItems, romanceItems, mangaItems, watchlistItems, readlistItems,
                 sourceMode, targetMedium, includeWatchlist, includeReadlist
             )
-            val raw = when {
-                !groqKey.isNullOrBlank()   -> repo.callGroq(groqKey, prompt)
-                !geminiKey.isNullOrBlank() -> repo.callGemini(geminiKey, prompt)
-                else -> Result.failure(Exception("Brak klucza API"))
-            }
+            val raw = callAiWithFallback(groqKey, geminiKey, prompt, structuredFor = null)
             isChatLoading.value = false
             chatResult.value = raw
         }
+    }
+
+    private suspend fun callAiWithFallback(
+        groqKey: String?,
+        geminiKey: String?,
+        prompt: String,
+        structuredFor: TargetMedium?
+    ): Result<String> {
+        val order = if (aiProvider == AiProvider.GEMINI) {
+            listOf(AiProvider.GEMINI, AiProvider.GROQ)
+        } else {
+            listOf(AiProvider.GROQ, AiProvider.GEMINI)
+        }
+        var lastFailure: Result<String>? = null
+
+        for (provider in order) {
+            val response = when (provider) {
+                AiProvider.GROQ -> groqKey?.takeIf { it.isNotBlank() }
+                    ?.let { repo.callGroq(it, prompt, structuredFor) }
+                AiProvider.GEMINI -> geminiKey?.takeIf { it.isNotBlank() }
+                    ?.let { repo.callGemini(it, prompt, structuredFor) }
+            } ?: continue
+
+            if (response.isSuccess) return response
+            lastFailure = response
+            if (response.exceptionOrNull()?.isTransientAiFailure() != true) return response
+        }
+
+        return lastFailure ?: Result.failure(Exception("Brak klucza API"))
     }
 }

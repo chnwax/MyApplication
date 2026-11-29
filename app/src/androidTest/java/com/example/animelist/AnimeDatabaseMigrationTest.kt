@@ -199,6 +199,231 @@ class AnimeDatabaseMigrationTest {
 
     @Test
     @Throws(IOException::class)
+    fun migrate12To13PreservesRowsWithoutInventingRating() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbName = "migration-12-13"
+        context.deleteDatabase(dbName)
+        val dbFile = context.getDatabasePath(dbName).also { it.parentFile?.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->
+            db.execSQL("""
+                CREATE TABLE anime_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    title TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    listType TEXT NOT NULL,
+                    backdropUrl TEXT,
+                    malId INTEGER,
+                    imageOffsetX REAL NOT NULL DEFAULT 0.5,
+                    imageOffsetY REAL NOT NULL DEFAULT 0.5,
+                    localImagePath TEXT,
+                    isOngoing INTEGER,
+                    titleEn TEXT,
+                    titleJp TEXT,
+                    episodesAired INTEGER,
+                    totalEpisodes INTEGER,
+                    episodeDuration INTEGER,
+                    tierLabel TEXT,
+                    malScore REAL,
+                    isVisibleToAi INTEGER NOT NULL DEFAULT 1
+                )
+            """.trimIndent())
+            db.execSQL("""
+                CREATE TABLE tier_separators (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    listType TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    label TEXT NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL(
+                "INSERT INTO anime_items " +
+                    "(title, position, listType, imageOffsetX, imageOffsetY, isVisibleToAi) " +
+                    "VALUES ('Existing', 1, 'MANGA', 0.5, 0.5, 1)"
+            )
+            db.version = 12
+        }
+        val migrated = Room.databaseBuilder(context, AnimeDatabase::class.java, dbName)
+            .addMigrations(*AnimeDatabase.ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val cursor = migrated.openHelper.writableDatabase.query(
+                "SELECT title, enjoymentRating FROM anime_items WHERE title = 'Existing'"
+            )
+            cursor.use {
+                assert(it.moveToFirst()) { "Existing row must survive migration" }
+                assert(it.getString(0) == "Existing")
+                assert(it.isNull(1)) { "Migration must not invent a personal rating" }
+            }
+        } finally {
+            migrated.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate13To14SeedsOnlyExactTitleAndListMatches() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbName = "migration-13-14"
+        context.deleteDatabase(dbName)
+        val dbFile = context.getDatabasePath(dbName).also { it.parentFile?.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->
+            db.execSQL("""
+                CREATE TABLE anime_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    title TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    listType TEXT NOT NULL,
+                    backdropUrl TEXT,
+                    malId INTEGER,
+                    imageOffsetX REAL NOT NULL DEFAULT 0.5,
+                    imageOffsetY REAL NOT NULL DEFAULT 0.5,
+                    localImagePath TEXT,
+                    isOngoing INTEGER,
+                    titleEn TEXT,
+                    titleJp TEXT,
+                    episodesAired INTEGER,
+                    totalEpisodes INTEGER,
+                    episodeDuration INTEGER,
+                    tierLabel TEXT,
+                    malScore REAL,
+                    isVisibleToAi INTEGER NOT NULL DEFAULT 1,
+                    enjoymentRating INTEGER
+                )
+            """.trimIndent())
+            db.execSQL("""
+                CREATE TABLE tier_separators (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    listType TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    label TEXT NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL(
+                "INSERT INTO anime_items " +
+                    "(title, position, listType, imageOffsetX, imageOffsetY) VALUES " +
+                    "(' death note ', 1, 'GENERAL', 0.5, 0.5), " +
+                    "('Death Note', 2, 'ROMANCE', 0.5, 0.5), " +
+                    "('Inny tytuł', 3, 'GENERAL', 0.5, 0.5)"
+            )
+            db.version = 13
+        }
+        val migrated = Room.databaseBuilder(context, AnimeDatabase::class.java, dbName)
+            .addMigrations(*AnimeDatabase.ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val cursor = migrated.openHelper.writableDatabase.query(
+                "SELECT title, listType, opinionNote FROM anime_items ORDER BY position"
+            )
+            cursor.use {
+                assert(it.moveToFirst())
+                assert(it.getString(2).startsWith("Anime oglądało mi się bardzo dobrze")) {
+                    "General Death Note should receive the supplied explanation"
+                }
+                assert(it.moveToNext())
+                assert(it.isNull(2)) { "The General explanation must not leak into Romance" }
+                assert(it.moveToNext())
+                assert(it.isNull(2)) { "Unmatched titles must stay empty" }
+            }
+        } finally {
+            migrated.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate14To15ImportsRatingsAndMissingOpinionAliasesWithoutTouchingQueues() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbName = "migration-14-15"
+        context.deleteDatabase(dbName)
+        val dbFile = context.getDatabasePath(dbName).also { it.parentFile?.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->
+            db.execSQL("""
+                CREATE TABLE anime_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    title TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    listType TEXT NOT NULL,
+                    backdropUrl TEXT,
+                    malId INTEGER,
+                    imageOffsetX REAL NOT NULL DEFAULT 0.5,
+                    imageOffsetY REAL NOT NULL DEFAULT 0.5,
+                    localImagePath TEXT,
+                    isOngoing INTEGER,
+                    titleEn TEXT,
+                    titleJp TEXT,
+                    episodesAired INTEGER,
+                    totalEpisodes INTEGER,
+                    episodeDuration INTEGER,
+                    tierLabel TEXT,
+                    malScore REAL,
+                    isVisibleToAi INTEGER NOT NULL DEFAULT 1,
+                    enjoymentRating INTEGER,
+                    opinionNote TEXT
+                )
+            """.trimIndent())
+            db.execSQL("""
+                CREATE TABLE tier_separators (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    listType TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    label TEXT NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL(
+                "INSERT INTO anime_items " +
+                    "(title, position, listType, imageOffsetX, imageOffsetY, enjoymentRating, opinionNote) VALUES " +
+                    "('Attack on titan', 1, 'GENERAL', 0.5, 0.5, NULL, NULL), " +
+                    "('alya hides her feelings in russian', 1, 'ROMANCE', 0.5, 0.5, NULL, NULL), " +
+                    "('My dress up darling', 2, 'ROMANCE', 0.5, 0.5, NULL, 'Mój własny opis'), " +
+                    "('The fragrant flower Blooms', 3, 'ROMANCE', 0.5, 0.5, 7, NULL), " +
+                    "('Attack on titan', 1, 'WATCHLIST', 0.5, 0.5, NULL, NULL)"
+            )
+            db.version = 14
+        }
+        val migrated = Room.databaseBuilder(context, AnimeDatabase::class.java, dbName)
+            .addMigrations(*AnimeDatabase.ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val cursor = migrated.openHelper.writableDatabase.query(
+                "SELECT title, listType, enjoymentRating, opinionNote FROM anime_items ORDER BY id"
+            )
+            cursor.use {
+                assert(it.moveToFirst())
+                assert(it.getInt(2) == 10)
+                assert(it.isNull(3))
+
+                assert(it.moveToNext())
+                assert(it.getInt(2) == 10)
+                assert(it.getString(3).contains("brak rozwoju fabuły"))
+
+                assert(it.moveToNext())
+                assert(it.getInt(2) == 10)
+                assert(it.getString(3) == "Mój własny opis") {
+                    "Migration must preserve an explanation the user already edited"
+                }
+
+                assert(it.moveToNext())
+                assert(it.getInt(2) == 7) {
+                    "An omitted rating must not erase an existing value"
+                }
+
+                assert(it.moveToNext())
+                assert(it.isNull(2)) { "Watchlist must not receive tier-list ratings" }
+                assert(it.isNull(3)) { "Watchlist must not receive tier-list explanations" }
+            }
+        } finally {
+            migrated.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    @Throws(IOException::class)
     fun migrateAllFromV1ToLatest() {
         helper.createDatabase(testDbName, 1).apply {
             execSQL("INSERT INTO anime_items (title, position, listType) VALUES ('Test', 1, 'GENERAL')")

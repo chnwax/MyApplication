@@ -33,6 +33,10 @@ private const val MANGA_ADAPTATION_LIMIT = 4
 // for Berserk — so this caps what the picker renders in one row, not what is available.
 private const val MANGADEX_COVER_LIMIT = 24
 
+// Backdrops are a few hundred KB; anything near this is not artwork the app should keep on disk.
+private const val MAX_IMAGE_BYTES = 15L * 1024 * 1024
+private val NON_IMAGE_SUBTYPES = setOf("json", "html", "xhtml+xml", "xml", "javascript")
+
 // MAL appends a size letter before the extension: `157897l.jpg` is 422x600, `157897.jpg` is the
 // same art at 225x320. Stripping it is what lets the two fold into one entry.
 private val MAL_SIZE_SUFFIX = Regex("(?<=\\d)[tlv]$")
@@ -219,6 +223,16 @@ class JikanService @Inject constructor(
         try {
             api.getManga(malId).data?.images?.urls()?.firstOrNull()
         } catch (e: Exception) { null }
+    }
+
+    /**
+     * Title-only manga lookup for rows imported as plain text (no MAL id yet). Goes through the
+     * manga search so a manga row never borrows an anime's artwork for the same title.
+     */
+    suspend fun fetchMangaBackdropUrl(title: String): String? = withContext(Dispatchers.IO) {
+        val hit = searchManga(title, 1)?.firstOrNull() ?: return@withContext null
+        delay(TENRAI_REQUEST_SPACING_MS)
+        fetchMangaBackdropUrlById(hit.malId) ?: hit.imageUrl
     }
 
     // ── AniList data source (replaces Jikan public API, discontinued 2026-10-01) ─
@@ -1002,18 +1016,53 @@ class JikanService @Inject constructor(
 
     // ── Image download ────────────────────────────────────────────────────────
 
+    /**
+     * Downloads to a temporary sibling and renames it into place only once the whole body arrived.
+     * Writing straight into [destFile] left a truncated JPEG behind whenever the connection dropped
+     * mid-transfer — and a previously good image was already overwritten by then. Non-image
+     * responses (an HTML error page served with 200) are rejected instead of saved as `.jpg`.
+     */
     suspend fun downloadImageToFile(url: String, destFile: java.io.File): Boolean =
         withContext(Dispatchers.IO) {
+            val tmp = java.io.File(destFile.parentFile, destFile.name + ".part")
             try {
                 val request = Request.Builder().url(url).build()
-                val response = httpClient.newCall(request).execute()
-                if (!response.isSuccessful) { response.close(); return@withContext false }
-                destFile.parentFile?.mkdirs()
-                response.body?.byteStream()?.use { input ->
-                    destFile.outputStream().buffered(8192).use { input.copyTo(it) }
+                httpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@withContext false
+                    val body = response.body ?: return@withContext false
+                    // Only reject what is clearly not a picture; some CDNs label JPEGs as
+                    // application/octet-stream.
+                    val type = body.contentType()
+                    if (type != null && (type.type == "text" || type.subtype in NON_IMAGE_SUBTYPES)) {
+                        return@withContext false
+                    }
+                    if (body.contentLength() > MAX_IMAGE_BYTES) return@withContext false
+                    destFile.parentFile?.mkdirs()
+                    var copied = 0L
+                    body.byteStream().use { input ->
+                        tmp.outputStream().buffered(8192).use { out ->
+                            val buf = ByteArray(8192)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                copied += n
+                                if (copied > MAX_IMAGE_BYTES) return@withContext false
+                                out.write(buf, 0, n)
+                            }
+                        }
+                    }
+                    if (copied == 0L) return@withContext false
+                    if (!tmp.renameTo(destFile)) {
+                        // renameTo does not replace on every filesystem; fall back to copy.
+                        tmp.copyTo(destFile, overwrite = true)
+                    }
+                    destFile.exists() && destFile.length() > 0
                 }
-                destFile.exists() && destFile.length() > 0
-            } catch (e: Exception) { false }
+            } catch (e: Exception) {
+                false
+            } finally {
+                if (tmp.exists()) tmp.delete()
+            }
         }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

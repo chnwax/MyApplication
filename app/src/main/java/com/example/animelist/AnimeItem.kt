@@ -27,7 +27,11 @@ data class AnimeItem(
     val tierLabel: String? = null,
     val malScore: Double? = null,
     /** False means recommendation prompts and AI chat must behave as if this item did not exist. */
-    val isVisibleToAi: Boolean = true
+    val isVisibleToAi: Boolean = true,
+    /** Private 1–10 enjoyment signal; intentionally hidden from normal list rows. */
+    val enjoymentRating: Int? = null,
+    /** Private tier-placement explanation; shown only in copied text and AI context. */
+    val opinionNote: String? = null,
 ) : Parcelable
 
 enum class ListType {

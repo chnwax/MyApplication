@@ -172,8 +172,8 @@ class AiRecommendFragment : Fragment() {
     }
 
     private fun setupProviderToggle() {
-        val saved = getPrefs().getString(KEY_PROVIDER, AiProvider.GROQ.name)
-        aiVM.aiProvider = runCatching { AiProvider.valueOf(saved ?: "") }.getOrDefault(AiProvider.GROQ)
+        val saved = getPrefs().getString(KEY_PROVIDER, AiProvider.GEMINI.name)
+        aiVM.aiProvider = runCatching { AiProvider.valueOf(saved ?: "") }.getOrDefault(AiProvider.GEMINI)
         binding.toggleProvider.check(
             if (aiVM.aiProvider == AiProvider.GEMINI) R.id.btnProviderGemini else R.id.btnProviderGroq
         )
@@ -332,8 +332,8 @@ class AiRecommendFragment : Fragment() {
             binding.tvResultsHeader.visibility = View.GONE
             binding.tvError.visibility = View.GONE
             aiVM.recommend(
-                groqKey       = groq.takeIf   { aiVM.aiProvider == AiProvider.GROQ   && it.isNotBlank() },
-                geminiKey     = gemini.takeIf { aiVM.aiProvider == AiProvider.GEMINI && it.isNotBlank() },
+                groqKey       = groq.takeIf   { it.isNotBlank() },
+                geminiKey     = gemini.takeIf { it.isNotBlank() },
                 count         = count,
                 generalItems  = generalItems,
                 romanceItems  = romanceItems,
@@ -357,8 +357,8 @@ class AiRecommendFragment : Fragment() {
             binding.cardChatResponse.visibility = View.GONE
             binding.tvError.visibility = View.GONE
             aiVM.askChat(
-                groqKey   = groq.takeIf   { aiVM.aiProvider == AiProvider.GROQ   && it.isNotBlank() },
-                geminiKey = gemini.takeIf { aiVM.aiProvider == AiProvider.GEMINI && it.isNotBlank() },
+                groqKey   = groq.takeIf   { it.isNotBlank() },
+                geminiKey = gemini.takeIf { it.isNotBlank() },
                 question  = question,
                 generalItems   = generalItems,
                 romanceItems   = romanceItems,
@@ -499,7 +499,11 @@ class AiRecommendFragment : Fragment() {
     }
 
     private fun canAsk(): Boolean {
-        val sp     = getSecurePrefs()
+        // Only the already-opened instance: refreshCounts() runs from every list observer the
+        // moment the view is created, and opening EncryptedSharedPreferences there (Keystore +
+        // disk) on the main thread is exactly what loadKeysAsync() exists to avoid. Until the keys
+        // are loaded the request panel is hidden anyway, so "cannot ask yet" is the right answer.
+        val sp     = securePrefsCache ?: return false
         val hasKey = when (aiVM.aiProvider) {
             AiProvider.GROQ   -> (sp.getString(KEY_GROQ,   "") ?: "").isNotBlank()
             AiProvider.GEMINI -> (sp.getString(KEY_GEMINI, "") ?: "").isNotBlank()

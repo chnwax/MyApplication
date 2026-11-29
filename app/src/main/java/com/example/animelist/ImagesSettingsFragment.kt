@@ -211,7 +211,11 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
         val prevPos = binding.spinnerAnimeItemOffset.selectedItemPosition.coerceAtLeast(0)
         offsetSpinnerAdapter.clear()
         offsetSpinnerAdapter.addAll(labels)
-        loadCropEditor(offsetItems.getOrNull(prevPos))
+        // Every DB write anywhere (a background artwork download, a status refresh) lands here.
+        // Reloading unconditionally snapped the crop frame back to the saved focus while the user
+        // was still dragging it, discarding the unsaved adjustment.
+        val item = offsetItems.getOrNull(prevPos)
+        if (cropKey(item) != loadedCropKey) loadCropEditor(item)
         tryApplyPreselect()  // list now ready — apply a pending double-tap preselect
     }
 
@@ -249,8 +253,16 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
         b.llCoverThumbnails.removeAllViews()
     }
 
+    /** What the crop editor currently shows; only a change in one of these warrants a reload. */
+    private var loadedCropKey: List<Any?>? = null
+
+    private fun cropKey(item: AnimeItem?): List<Any?>? = item?.let {
+        listOf(it.id, it.localImagePath, it.backdropUrl, it.imageOffsetX, it.imageOffsetY)
+    }
+
     private fun loadCropEditor(item: AnimeItem?) {
         if (item == null || _binding == null) return
+        loadedCropKey = cropKey(item)
         val localFile = item.localImagePath?.let { java.io.File(it) }?.takeIf { it.exists() }
         val imageSource: Any? = when {
             localFile != null               -> localFile
@@ -377,6 +389,7 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
         super.onDestroyView()
         coverUrls  = emptyList()
         coverItems = emptyList()
+        loadedCropKey = null
         _binding?.spinnerAnimeItemOffset?.adapter = null
         _binding?.spinnerAnimeItemCover?.adapter  = null
         _binding?.spinnerListTypeOffset?.onItemSelectedListener = null
@@ -384,6 +397,8 @@ class ImagesSettingsFragment : BaseSettingsFragment() {
         _binding = null
     }
 
-    private fun snack(msg: String) =
-        Snackbar.make(requireView(), msg, Snackbar.LENGTH_SHORT).show()
+    private fun snack(msg: String) {
+        val v = view ?: return
+        Snackbar.make(v, msg, Snackbar.LENGTH_SHORT).show()
+    }
 }

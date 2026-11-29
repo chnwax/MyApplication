@@ -32,7 +32,9 @@ class DataSettingsFragment : BaseSettingsFragment() {
         if (_binding == null) return@registerForActivityResult
         com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
             .setTitle("Przywróć pełny eksport")
-            .setMessage("Zastąpi wszystkie anime, zdjęcia, ustawienia, motywy i klucze API danymi z pliku ZIP. Kontynuować?")
+            .setMessage("Zastąpi wszystkie listy, zdjęcia, ustawienia i motywy danymi z pliku ZIP " +
+                "(oraz klucze API, jeśli plik je zawiera). Obecnych danych nie da się potem odzyskać " +
+                "— w razie wątpliwości najpierw zrób eksport. Kontynuować?")
             .setPositiveButton("Przywróć") { _, _ -> doTotalImport(uri) }
             .setNegativeButton("Anuluj", null)
             .show()
@@ -82,7 +84,9 @@ class DataSettingsFragment : BaseSettingsFragment() {
         binding.pbTotalExport.visibility = View.VISIBLE
         binding.tvTotalExportInfo.visibility = View.VISIBLE
         binding.tvTotalExportInfo.text = "Eksportowanie…"
-        viewModel.exportTotalToUri(uri) { success ->
+        val withKeys = includeKeysInNextExport
+        includeKeysInNextExport = false
+        viewModel.exportTotalToUri(uri, includeApiKeys = withKeys) { success ->
             if (_binding == null) return@exportTotalToUri
             binding.btnTotalExport.isEnabled = true
             binding.pbTotalExport.visibility = View.GONE
@@ -108,16 +112,41 @@ class DataSettingsFragment : BaseSettingsFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.btnTotalExport.setOnClickListener {
-            val stamp = checkNotNull(STAMP_FMT.get()).format(java.util.Date())
-            totalExportLauncher.launch("animelist_total_$stamp.zip")
-        }
+        binding.btnTotalExport.setOnClickListener { askAboutApiKeysThenExport() }
         binding.btnTotalImport.setOnClickListener {
             totalImportLauncher.launch("application/zip")
         }
         binding.btnRefreshOngoingSettings.setOnClickListener { startStatusRefreshSettings() }
         binding.btnCalcTimeSettings.setOnClickListener       { startCalcTimeSettings() }
         binding.btnRefreshScoresSettings.setOnClickListener  { startScoreRefreshSettings() }
+    }
+
+    /**
+     * Set by the dialog below and read once by the export callback. Not saved across a process
+     * restart on purpose: if the choice is lost, the safe default (no keys) wins.
+     */
+    private var includeKeysInNextExport = false
+
+    /**
+     * The ZIP is a plain file that typically lands in Downloads or a cloud drive, so the API keys
+     * are left out unless the user explicitly asks for them.
+     */
+    private fun askAboutApiKeysThenExport() {
+        if (!isAdded) return
+        fun launch(withKeys: Boolean) {
+            includeKeysInNextExport = withKeys
+            val stamp = checkNotNull(STAMP_FMT.get()).format(java.util.Date())
+            totalExportLauncher.launch("animelist_total_$stamp.zip")
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Klucze API w eksporcie")
+            .setMessage("Plik ZIP nie jest szyfrowany. Jeśli dołączysz klucze Gemini/Groq, każdy, " +
+                "kto zobaczy plik, będzie mógł ich użyć. Bez kluczy wszystko inne zostanie " +
+                "zapisane — klucze wpiszesz ponownie po przywróceniu.")
+            .setPositiveButton("Bez kluczy") { _, _ -> launch(withKeys = false) }
+            .setNeutralButton("Dołącz klucze") { _, _ -> launch(withKeys = true) }
+            .setNegativeButton("Anuluj", null)
+            .show()
     }
 
     private fun startStatusRefreshSettings() {
@@ -311,6 +340,8 @@ class DataSettingsFragment : BaseSettingsFragment() {
         _binding = null
     }
 
-    private fun snack(msg: String) =
-        Snackbar.make(requireView(), msg, Snackbar.LENGTH_SHORT).show()
+    private fun snack(msg: String) {
+        val v = view ?: return
+        Snackbar.make(v, msg, Snackbar.LENGTH_SHORT).show()
+    }
 }

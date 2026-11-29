@@ -58,6 +58,11 @@ class TierListFragment : BaseListFragment() {
                 onImport = { showImportDialog("Importuj do Ogólnej") },
                 onCopy = { copyToClipboard("=== Lista Ogólna ===", "Tier List") },
                 onCopyAll = { ListOptionsPopup.copyAllLists(requireContext(), vm) },
+                onCopySelected = {
+                    ListOptionsPopup.showCopyListsPicker(
+                        ThemeManager.themedContextForTab(requireContext(), listType), vm
+                    )
+                },
             )
         }
         countText = v.findViewById(R.id.tvCount)

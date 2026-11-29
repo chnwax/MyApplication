@@ -24,6 +24,12 @@ object ActionHistory {
 
     data class Entry(val timestamp: Long, val label: String)
 
+    /**
+     * Read-modify-write of one JSON string, called from many IO coroutines at once (every list
+     * edit logs here). Without the lock two concurrent adds read the same list and the later
+     * write silently dropped the other entry.
+     */
+    @Synchronized
     fun add(context: Context, label: String) {
         val prefs   = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val current = load(prefs)
@@ -44,6 +50,7 @@ object ActionHistory {
         return load(prefs)
     }
 
+    @Synchronized
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().remove(KEY_HISTORY).apply()

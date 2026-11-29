@@ -11,8 +11,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 /**
  * Delete confirmation in the app's own card grammar rather than a stock title+message AlertDialog.
  *
- * Deleting is the one irreversible-looking action in the lists, so it keeps a confirmation step —
- * the undo Snackbar alone put the whole safety net behind a five-second timer.
+ * Used only for tier separators, which have no undo (they were confirmed before the redesign too).
+ * Anime rows are deleted immediately with a "Cofnij" snackbar — see [UndoSnackbar]; the user
+ * explicitly rejected a confirmation step there.
  */
 object ConfirmDeleteDialog {
 

@@ -75,6 +75,11 @@ class TierFlipFragment : Fragment() {
                 showingManga = !showingManga
                 applySideVisibility()
                 (activity as? MainActivity)?.onFlipSideChanged(currentTab())
+                // The scroll-to-top button still described the side that just went away: it stayed
+                // up over a list sitting at its top, and tapping it scrolled the hidden list.
+                val visibleSide = if (showingManga) R.id.mangaSide else R.id.animeSide
+                (childFragmentManager.findFragmentById(visibleSide) as? BaseListFragment)
+                    ?.refreshScrollTopButton()
                 container.rotationY = -outAngle
                 container.animate()
                     .rotationY(0f)
