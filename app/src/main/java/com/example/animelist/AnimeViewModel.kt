@@ -58,6 +58,10 @@ class AnimeViewModel @Inject constructor(
             // First: heal position ties older builds left between anime and separators, so every
             // later rank/top-N computation sees the list exactly as it is drawn.
             repo.repairAllTierLists()
+            // Fresh autosave (and a push to the PC program, if enabled) on every app start, so the
+            // computer catches up on anything it missed while it was off. Called directly: the
+            // debounced trigger may not have its collector subscribed yet this early.
+            backupRepo.doAutoBackup()
             // Sequential, not five parallel sweeps: they all hit the same ~5 req/s API.
             // The flat lists fetch artwork at insert time, but a rate-limited or offline add leaves
             // a row bare forever otherwise — and with no artwork the ambient backdrop behind the
@@ -461,6 +465,14 @@ class AnimeViewModel @Inject constructor(
         ActionHistory.add(getApplication(), "♻ Przywrócono kopię zapasową (${result.count} pozycji)")
         viewModelScope.launch(Dispatchers.IO) {
             ListType.entries.forEach { repo.fetchMissingBackdrops(it, cachedBackdropLimit) }
+        }
+    }
+
+    /** "Wyślij teraz" in Ustawienia → Dane. */
+    fun pushToPcNow(onResult: (PcSync.Result) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = backupRepo.pushToPcNow()
+            withContext(Dispatchers.Main) { onResult(result) }
         }
     }
 

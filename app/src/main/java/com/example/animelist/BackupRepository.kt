@@ -120,12 +120,21 @@ class BackupRepository @Inject constructor(
      */
     suspend fun doAutoBackup() {
         try {
-            val dir = ctx.getExternalFilesDir("backups") ?: return
-            dir.mkdirs()
-            writeAtomically(dir.resolve("animelist_autosave.json"), serializeAll().toString(2))
+            val json = serializeAll().toString(2)
+            ctx.getExternalFilesDir("backups")?.let { dir ->
+                dir.mkdirs()
+                writeAtomically(dir.resolve("animelist_autosave.json"), json)
+            }
+            // Same snapshot to the PC program, when the user switched that on (no-op otherwise).
+            withContext(Dispatchers.IO) { PcSync.push(ctx, json) }
         } catch (e: Exception) {
             android.util.Log.e("BackupRepository", "Auto-backup failed", e)
         }
+    }
+
+    /** "Wyślij teraz" from settings: one push regardless of pending list changes. */
+    suspend fun pushToPcNow(): PcSync.Result = withContext(Dispatchers.IO) {
+        PcSync.push(ctx, serializeAll().toString(2))
     }
 
     private fun writeAtomically(target: File, text: String) {

@@ -116,6 +116,7 @@ class DataSettingsFragment : BaseSettingsFragment() {
         binding.btnTotalImport.setOnClickListener {
             totalImportLauncher.launch("application/zip")
         }
+        setupPcSync()
         binding.btnRefreshOngoingSettings.setOnClickListener { startStatusRefreshSettings() }
         binding.btnCalcTimeSettings.setOnClickListener       { startCalcTimeSettings() }
         binding.btnRefreshScoresSettings.setOnClickListener  { startScoreRefreshSettings() }
@@ -147,6 +148,40 @@ class DataSettingsFragment : BaseSettingsFragment() {
             .setNeutralButton("Dołącz klucze") { _, _ -> launch(withKeys = true) }
             .setNegativeButton("Anuluj", null)
             .show()
+    }
+
+    /** "Wysyłaj listy na komputer" — one-time switch; PcSync then pushes on every change. */
+    private fun setupPcSync() {
+        val ctx = requireContext().applicationContext
+        binding.switchPcSync.isChecked = PcSync.isEnabled(ctx)
+        binding.btnPcSyncNow.isEnabled = binding.switchPcSync.isChecked
+        showPcSyncStatus(PcSync.lastStatus(ctx))
+        binding.switchPcSync.setOnCheckedChangeListener { _, checked ->
+            PcSync.setEnabled(ctx, checked)
+            binding.btnPcSyncNow.isEnabled = checked
+            if (checked) sendToPcNow()   // immediate first push, so the PC fills in right away
+        }
+        binding.btnPcSyncNow.setOnClickListener { sendToPcNow() }
+    }
+
+    private fun sendToPcNow() {
+        val b = _binding ?: return
+        b.btnPcSyncNow.isEnabled = false
+        showPcSyncStatus("Szukam komputera…")
+        viewModel.pushToPcNow { result ->
+            val bb = _binding ?: return@pushToPcNow
+            bb.btnPcSyncNow.isEnabled = bb.switchPcSync.isChecked
+            showPcSyncStatus(PcSync.lastStatus(requireContext().applicationContext))
+            if (result is PcSync.Result.NotFound) {
+                snack("Nie znaleziono komputera — uruchom „AnimeApp listy” na PC")
+            }
+        }
+    }
+
+    private fun showPcSyncStatus(text: String?) {
+        val b = _binding ?: return
+        b.tvPcSyncStatus.text = text
+        b.tvPcSyncStatus.visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
     }
 
     private fun startStatusRefreshSettings() {

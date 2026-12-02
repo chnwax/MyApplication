@@ -33,6 +33,10 @@
     <string name="menu_import">Import</string>
     <string name="menu_kopiuj_liste">Kopiuj listę</string>
     <string name="menu_kopiuj_wszystkie">Kopiuj wszystkie listy</string>
+    <string name="label_komputer">KOMPUTER</string>
+    <string name="label_pc_sync">Wysyłaj listy na komputer</string>
+    <string name="msg_pc_sync_desc">Po każdej zmianie i przy starcie aplikacji listy trafiają do programu „AnimeApp listy” na komputerze w tej samej sieci Wi-Fi. Nie wymaga debugowania ani kabla.</string>
+    <string name="action_pc_sync_now">Wyślij teraz</string>
     <string name="menu_kopiuj_wybrane">Kopiuj wybrane listy…</string>
     <string name="label_schowek">SCHOWEK</string>
     <string name="title_kopiuj_listy">Kopiuj listy</string>
