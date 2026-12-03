@@ -96,20 +96,24 @@
                     android:textColor="@color/text_tertiary"
                     android:textSize="@dimen/text_label" />
 
-                <TextView
-                    android:id="@+id/tvStatus"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/space_2"
-                    android:background="@drawable/bg_badge_ongoing"
-                    android:paddingStart="@dimen/space_2"
-                    android:paddingTop="3dp"
-                    android:paddingEnd="@dimen/space_2"
-                    android:paddingBottom="3dp"
-                    android:textAppearance="@style/TextAppearance.AnimeApp.Eyebrow"
-                    android:textColor="?attr/colorSecondary" />
-
             </LinearLayout>
+
+            <!-- Own line: squeezed into the row above next to "28 ep · 24min 2023" it was left a
+                 few pixels wide and wrapped one letter per line, making the card very tall. -->
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:background="@drawable/bg_badge_ongoing"
+                android:maxLines="1"
+                android:paddingStart="@dimen/space_2"
+                android:paddingTop="3dp"
+                android:paddingEnd="@dimen/space_2"
+                android:paddingBottom="3dp"
+                android:singleLine="true"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Eyebrow"
+                android:textColor="?attr/colorSecondary" />
 
         </LinearLayout>
 

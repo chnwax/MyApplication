@@ -207,6 +207,13 @@ class AnimeRepository @Inject constructor(
      * every row rather than only on the top N.
      */
     suspend fun addToFlatListFromSearch(type: ListType, result: AnimeSearchResult): Long {
+        // Airing status and the aired count were never set here, so a show still airing landed on
+        // the watchlist with no "▶ 7/12" badge — it read as finished until a manual status refresh.
+        // Anime only: the readlist badge would otherwise read "▶ ?/N" for a manga still publishing.
+        val isOngoing = if (result.isManga) null else airingStatus(result.status)
+        val episodesAired = if (isOngoing == true) {
+            jikan.fetchEpisodesAiredCount(result.malId)
+        } else null
         val nextPos = dao.getMaxPosition(type.name) + 1
         val item = AnimeItem(
             id = 0,
@@ -219,6 +226,8 @@ class AnimeRepository @Inject constructor(
             totalEpisodes = result.episodes,
             episodeDuration = result.durationMin,
             malScore = result.score,
+            isOngoing = isOngoing,
+            episodesAired = episodesAired,
         )
         val id = dao.insert(item)
         // The search that produced `result` landed a moment ago; firing the backdrop lookup
@@ -234,6 +243,15 @@ class AnimeRepository @Inject constructor(
             downloadBackdrop(id, url)
         }
         return id
+    }
+
+    /** Search status text → airing flag (true / false / unknown). */
+    private fun airingStatus(status: String): Boolean? = when {
+        status.contains("Airing", ignoreCase = true) &&
+            !status.contains("Finished", ignoreCase = true) -> true
+        status.contains("Finished", ignoreCase = true)      -> false
+        status.contains("Not yet", ignoreCase = true)       -> false
+        else -> null
     }
 
     suspend fun removeFromWatchlist(id: Long) = removeAnime(ListType.WATCHLIST, id)
@@ -495,13 +513,7 @@ class AnimeRepository @Inject constructor(
     ): Long {
         require(EnjoymentRating.isValid(enjoymentRating)) { "Enjoyment rating must be 1..10" }
 
-        val isOngoing: Boolean? = when {
-            result.status.contains("Airing", ignoreCase = true) &&
-            !result.status.contains("Finished", ignoreCase = true) -> true
-            result.status.contains("Finished", ignoreCase = true)  -> false
-            result.status.contains("Not yet", ignoreCase = true)   -> false
-            else -> null
-        }
+        val isOngoing: Boolean? = airingStatus(result.status)
         // Manga MAL ids live in a different namespace than anime ids — the anime
         // episode endpoint would return another title's data for the same number.
         val episodesAired: Int? = if (isOngoing == true && !result.isManga) {
