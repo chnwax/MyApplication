@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pobrane APK aktualizacji (cacheDir/updates) udostępniane instalatorowi przez FileProvider. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>

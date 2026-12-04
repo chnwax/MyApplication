@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.viewpager2.widget.ViewPager2
 import com.example.animelist.databinding.ActivityMainBinding
+import com.example.animelist.update.UpdatePrompt
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -34,6 +35,8 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setupSystemBars()
+        // Nowsza wersja na GitHub Releases → okno „Dostępna aktualizacja” (raz na uruchomienie).
+        UpdatePrompt.checkOnStart(this)
 
         onBackPressedDispatcher.addCallback(this) {
             when {

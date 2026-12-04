@@ -18,7 +18,7 @@ class SettingsFragment : BaseSettingsFragment() {
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
 
-    private enum class Tab { BACKUP, HISTORIA, ZDJECIA, ANIME, DANE, MOTYW, AI_PROMPTS }
+    private enum class Tab { BACKUP, HISTORIA, ZDJECIA, ANIME, DANE, MOTYW, AI_PROMPTS, AKTUALIZACJE }
     private var currentTab: Tab? = null
     private var contentVisible = false
 
@@ -34,6 +34,7 @@ class SettingsFragment : BaseSettingsFragment() {
         NavEntry(Tab.DANE,       "Dane",       R.drawable.ic_nav_data),
         NavEntry(Tab.MOTYW,      "Motyw",      R.drawable.ic_nav_theme),
         NavEntry(Tab.AI_PROMPTS, "AI Prompty", R.drawable.ic_tab_ai),
+        NavEntry(Tab.AKTUALIZACJE, "Aktualizacje", R.drawable.ic_nav_update),
     )
 
     private fun getOrCreate(tab: Tab): Fragment = tabFragments.getOrPut(tab) {
@@ -45,6 +46,7 @@ class SettingsFragment : BaseSettingsFragment() {
             Tab.DANE       -> DataSettingsFragment()
             Tab.MOTYW      -> ThemeSettingsFragment()
             Tab.AI_PROMPTS -> AiPromptsSettingsFragment()
+            Tab.AKTUALIZACJE -> UpdateSettingsFragment()
         }
     }
 
@@ -171,6 +173,7 @@ class SettingsFragment : BaseSettingsFragment() {
         Tab.DANE       -> "Dane"
         Tab.MOTYW      -> "Motyw"
         Tab.AI_PROMPTS -> "AI Prompty"
+        Tab.AKTUALIZACJE -> "Aktualizacje"
     }
 
     fun preselectCropFor(item: AnimeItem, type: ListType) {

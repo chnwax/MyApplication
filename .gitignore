@@ -25,3 +25,6 @@ keystore.properties
 /shot_*.png
 /s[0-9].png
 /.tmp-shots/
+
+# Lokalne ustawienia Claude Code (nie do repo)
+.claude/settings.local.json

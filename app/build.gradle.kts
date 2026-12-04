@@ -6,16 +6,34 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// versionCode = liczba commitów na HEAD, liczona tak samo lokalnie i w GitHub Actions.
+// Każdy push na main daje więc wyższy numer, a aplikacja porównuje go z tagiem releasu v<versionCode>.
+val gitCommitCount: Int = runCatching {
+    providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
+        .standardOutput.asText.get().trim().toInt()
+}.getOrElse {
+    logger.warn("versionCode: nie udało się policzyć commitów (git w PATH?), używam 1")
+    1
+}
+
 android {
     namespace   = "com.example.animelist"
     compileSdk  = 34
+
+    signingConfigs {
+        // W CI podpisujemy tym samym kluczem debug co na tym PC (sekret DEBUG_KEYSTORE_B64),
+        // żeby APK z GitHuba instalował się jako aktualizacja obecnej aplikacji. Lokalnie bez zmian.
+        getByName("debug") {
+            providers.environmentVariable("CI_DEBUG_KEYSTORE").orNull?.let { storeFile = file(it) }
+        }
+    }
 
     defaultConfig {
         applicationId          = "com.example.animelist"
         minSdk                 = 31
         targetSdk              = 34
-        versionCode            = 1
-        versionName            = "1.0"
+        versionCode            = gitCommitCount
+        versionName            = "1.$gitCommitCount"
         testInstrumentationRunner = "com.example.animelist.HiltTestRunner"
     }
 
