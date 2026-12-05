@@ -260,4 +260,11 @@
     <string name="cd_odswiez_statusy">Odśwież statusy</string>
     <string name="cd_rekomendacje_ai">Rekomendacje AI</string>
     <string name="cd_sortuj_liste">Sortuj listę</string>
+    <!-- Aktualizacje z GitHub Releases (update/UpdatePrompt.kt) -->
+    <string name="label_aktualizacja">AKTUALIZACJA</string>
+    <string name="label_co_nowego">CO NOWEGO</string>
+    <string name="msg_pobieranie_aktualizacji">Pobieranie</string>
+    <string name="msg_zgoda_na_instalacje">Android potrzebuje jednorazowej zgody na instalowanie aktualizacji z tej aplikacji. Włącz ją i wróć tutaj.</string>
+    <string name="action_pobierz">Pobierz</string>
+    <string name="action_pozniej">Później</string>
 </resources>

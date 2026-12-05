@@ -1,56 +1,134 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Zawartość okna „Dostępna aktualizacja” (update/UpdatePrompt.kt). -->
+<!--
+    Okno „Dostępna aktualizacja” (update/UpdatePrompt.kt). Ta sama gramatyka co okna wyszukiwania
+    i usuwania: odznaka z ikoną + eyebrow + tytuł, treść w karcie, przypis drobnym drukiem.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingStart="?attr/dialogPreferredPadding"
-    android:paddingTop="@dimen/space_2"
-    android:paddingEnd="?attr/dialogPreferredPadding">
+    style="@style/DialogRoot.AnimeApp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.card.MaterialCardView style="@style/DialogBadge.AnimeApp">
+
+            <ImageView
+                android:layout_width="@dimen/icon_lg"
+                android:layout_height="@dimen/icon_lg"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_nav_update"
+                app:tint="?attr/colorPrimary" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/label_aktualizacja"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Eyebrow" />
+
+            <TextView
+                android:id="@+id/tvUpdateTitle"
+                style="@style/DialogTitle.AnimeApp" />
+        </LinearLayout>
+    </LinearLayout>
 
     <TextView
         android:id="@+id/tvUpdateVersion"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textAppearance="@style/TextAppearance.AnimeApp.BodyStrong" />
-
-    <TextView
-        android:id="@+id/tvUpdateNotes"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_3"
-        android:maxLines="10"
-        android:scrollbars="vertical"
-        android:textAppearance="@style/TextAppearance.AnimeApp.Body"
-        android:textColor="@color/text_hint" />
+        android:textAppearance="@style/TextAppearance.AnimeApp.Caption" />
 
-    <com.google.android.material.progressindicator.LinearProgressIndicator
-        android:id="@+id/pbUpdate"
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardUpdateNotes"
+        style="@style/CardStyle.AnimeApp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_4"
-        android:indeterminate="true"
-        android:max="100"
-        android:visibility="gone"
-        app:trackCornerRadius="2dp" />
+        app:cardCornerRadius="@dimen/radius_md">
 
-    <TextView
-        android:id="@+id/tvUpdateStatus"
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/space_4"
+            android:paddingTop="@dimen/space_3"
+            android:paddingEnd="@dimen/space_4"
+            android:paddingBottom="@dimen/space_3">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/label_co_nowego"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Section" />
+
+            <TextView
+                android:id="@+id/tvUpdateNotes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:lineSpacingMultiplier="1.15"
+                android:maxLines="8"
+                android:scrollbars="vertical"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Body" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <LinearLayout
+        android:id="@+id/llUpdateProgress"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_1"
-        android:textAppearance="@style/TextAppearance.AnimeApp.Body"
-        android:textColor="@color/text_hint"
-        android:visibility="gone" />
+        android:layout_marginTop="@dimen/space_4"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/msg_pobieranie_aktualizacji"
+                android:textAppearance="@style/TextAppearance.AnimeApp.BodyStrong" />
+
+            <TextView
+                android:id="@+id/tvUpdateStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.AnimeApp.Numeric" />
+        </LinearLayout>
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/pbUpdate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_2"
+            android:indeterminate="true"
+            android:max="100"
+            app:trackCornerRadius="2dp"
+            app:trackThickness="4dp" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/tvUpdateError"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_3"
-        android:textAppearance="@style/TextAppearance.AnimeApp.Body"
-        android:textColor="#FF8A80"
+        android:textAppearance="@style/TextAppearance.AnimeApp.Caption"
+        android:textColor="@color/col_delete"
         android:visibility="gone" />
 
     <TextView
@@ -58,8 +136,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_3"
-        android:text="Android wymaga jednorazowej zgody na instalowanie aplikacji z tego źródła. Włącz ją i wróć tutaj."
-        android:textAppearance="@style/TextAppearance.AnimeApp.Body"
+        android:text="@string/msg_zgoda_na_instalacje"
+        android:textAppearance="@style/TextAppearance.AnimeApp.Caption"
         android:visibility="gone" />
-
 </LinearLayout>

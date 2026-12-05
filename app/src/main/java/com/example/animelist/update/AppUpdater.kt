@@ -12,6 +12,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 /**
  * Aktualizacje z GitHub Releases.
@@ -34,7 +35,15 @@ object AppUpdater {
         val apkUrl: String,
         val apkName: String,
         val size: Long,
-    )
+    ) {
+        /** „2,6 MB” — rozmiar pobrania do pokazania w oknie (pusty, gdy GitHub go nie podał). */
+        val sizeLabel: String
+            get() = if (size <= 0) "" else String.format(Locale.forLanguageTag("pl-PL"), "%.1f MB", size / 1_048_576.0)
+
+        /** Opis releasu („- commit” w wierszach) jako lista zmian bez znaczników listy. */
+        val noteLines: List<String>
+            get() = notes.lines().map { it.trim().removePrefix("- ").removePrefix("* ").trim() }.filter { it.isNotEmpty() }
+    }
 
     fun installedVersionCode(ctx: Context): Long =
         PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))

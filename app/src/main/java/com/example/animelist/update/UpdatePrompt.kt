@@ -8,6 +8,8 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.example.animelist.ListOptionsPopup
+import com.example.animelist.R
 import com.example.animelist.databinding.DialogUpdateBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
@@ -15,7 +17,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** Okno „Dostępna aktualizacja”: sprawdzenie przy starcie, ręczne z ustawień, pobranie i instalacja. */
+/**
+ * Okno „Dostępna aktualizacja” w gramatyce okien Rankr (odznaka + eyebrow + tytuł, karta, ramka
+ * jak w wyszukiwaniu): sprawdzenie przy starcie, ręczne z ustawień, pobranie i instalacja.
+ */
 object UpdatePrompt {
     private var checkedThisRun = false
 
@@ -45,17 +50,20 @@ object UpdatePrompt {
     private fun show(activity: AppCompatActivity, u: AppUpdater.Update) {
         if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
         val b = DialogUpdateBinding.inflate(activity.layoutInflater)
-        b.tvUpdateVersion.text = "${u.title} · masz ${AppUpdater.installedVersionName(activity)}"
-        b.tvUpdateNotes.text = u.notes
-        b.tvUpdateNotes.visibility = if (u.notes.isBlank()) View.GONE else View.VISIBLE
+        b.tvUpdateTitle.text = u.title
+        b.tvUpdateVersion.text = listOf("Masz ${AppUpdater.installedVersionName(activity)}", u.sizeLabel)
+            .filter { it.isNotEmpty() }.joinToString("  ·  ")
+        val notes = u.noteLines
+        b.cardUpdateNotes.visibility = if (notes.isEmpty()) View.GONE else View.VISIBLE
+        b.tvUpdateNotes.text = notes.joinToString("\n") { "•  $it" }
         b.tvUpdateNotes.movementMethod = ScrollingMovementMethod()
 
         val dialog = MaterialAlertDialogBuilder(activity)
-            .setTitle("Dostępna aktualizacja")
             .setView(b.root)
-            .setPositiveButton("Pobierz", null) // listener niżej: przycisk nie zamyka okna
-            .setNegativeButton("Później", null)
+            .setPositiveButton(R.string.action_pobierz, null) // listener niżej: przycisk nie zamyka okna
+            .setNegativeButton(R.string.action_pozniej, null)
             .create()
+        ListOptionsPopup.applyBorderedBackground(dialog, activity)
 
         var apk: File? = null
         var job: Job? = null
@@ -65,33 +73,32 @@ object UpdatePrompt {
             val neg = dialog.getButton(DialogInterface.BUTTON_NEGATIVE)
             val downloading = job?.isActive == true
             val needsPermission = apk != null && !AppUpdater.canInstall(activity)
-            pos.isEnabled = !downloading
+            pos.visibility = if (downloading) View.GONE else View.VISIBLE
+            neg?.visibility = if (downloading) View.GONE else View.VISIBLE
             pos.text = when {
                 apk == null -> if (b.tvUpdateError.visibility == View.VISIBLE) "Spróbuj ponownie" else "Pobierz"
                 needsPermission -> "Otwórz ustawienia"
                 else -> "Zainstaluj"
             }
-            neg?.visibility = if (downloading) View.GONE else View.VISIBLE
+            b.llUpdateProgress.visibility = if (downloading) View.VISIBLE else View.GONE
             b.tvUpdatePermission.visibility = if (needsPermission) View.VISIBLE else View.GONE
             dialog.setCancelable(!downloading)
         }
 
         fun startDownload() {
             b.tvUpdateError.visibility = View.GONE
-            b.pbUpdate.visibility = View.VISIBLE
-            b.tvUpdateStatus.visibility = View.VISIBLE
             b.pbUpdate.isIndeterminate = true
-            b.tvUpdateStatus.text = "Pobieranie…"
+            b.tvUpdateStatus.text = ""
             job = activity.lifecycleScope.launch {
                 try {
                     val f = AppUpdater.download(activity.applicationContext, u) { p ->
                         if (p < 0f) {
                             b.pbUpdate.isIndeterminate = true
-                            b.tvUpdateStatus.text = "Pobieranie…"
+                            b.tvUpdateStatus.text = ""
                         } else {
                             b.pbUpdate.isIndeterminate = false
                             b.pbUpdate.setProgressCompat((p * 100).toInt(), true)
-                            b.tvUpdateStatus.text = "Pobieranie… ${(p * 100).toInt()}%"
+                            b.tvUpdateStatus.text = "${(p * 100).toInt()}%"
                         }
                     }
                     apk = f
@@ -102,8 +109,6 @@ object UpdatePrompt {
                     b.tvUpdateError.text = "Nie udało się pobrać: ${e.message ?: e.javaClass.simpleName}"
                     b.tvUpdateError.visibility = View.VISIBLE
                 } finally {
-                    b.pbUpdate.visibility = View.GONE
-                    b.tvUpdateStatus.visibility = View.GONE
                     job = null
                     refresh()
                 }
