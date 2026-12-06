@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    "Usunięto … / Cofnij" bar shown after deleting a row. Same card grammar as popup_row_menu
+    (elevated card, hairline glass stroke) and the same danger badge as dialog_confirm_delete, so
+    it reads as part of the app instead of the stock grey Material snackbar. The thin line along
+    the bottom edge shrinks over the snackbar's lifetime to show how long "Cofnij" stays.
+-->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/space_2"
+    android:clipToOutline="true"
+    app:cardBackgroundColor="?attr/colorBgCardElevated"
+    app:cardCornerRadius="@dimen/radius_lg"
+    app:cardElevation="12dp"
+    app:strokeColor="?attr/colorGlassStroke"
+    app:strokeWidth="@dimen/stroke_hairline">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/space_3"
+            android:paddingTop="@dimen/space_3"
+            android:paddingEnd="@dimen/space_3"
+            android:paddingBottom="@dimen/space_3">
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/DialogBadge.AnimeApp.Danger"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                app:cardCornerRadius="@dimen/radius_sm">
+
+                <ImageView
+                    android:layout_width="@dimen/icon_md"
+                    android:layout_height="@dimen/icon_md"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_delete"
+                    app:tint="@color/col_delete" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/label_usunieto"
+                    android:textAppearance="@style/TextAppearance.AnimeApp.Eyebrow"
+                    android:textColor="@color/col_delete" />
+
+                <TextView
+                    android:id="@+id/tvUndoTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textAppearance="@style/TextAppearance.AnimeApp.BodyStrong" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnUndo"
+                style="@style/Button.AnimeApp.Tonal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_3"
+                android:text="@string/action_cofnij" />
+        </LinearLayout>
+
+        <View
+            android:id="@+id/vUndoTimer"
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:alpha="0.7"
+            android:background="?attr/colorPrimary" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

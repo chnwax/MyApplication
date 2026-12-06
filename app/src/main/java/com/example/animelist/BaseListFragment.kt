@@ -518,7 +518,7 @@ abstract class BaseListFragment : Fragment() {
     protected fun showDeleteDialog(item: AnimeItem, onConfirm: () -> Unit) {
         if (!isAdded) return
         onConfirm()
-        UndoSnackbar.show(rootView(), "Usunięto: ${item.title}") { vm.undoLastDelete() }
+        UndoSnackbar.show(rootView(), item.title) { vm.undoLastDelete() }
     }
 
     private companion object {

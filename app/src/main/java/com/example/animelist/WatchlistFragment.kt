@@ -434,13 +434,13 @@ open class WatchlistFragment : Fragment() {
 
     /**
      * Immediate delete + "Cofnij", as before the redesign. The confirmation dialog the redesign
-     * put in front of swipe/delete was rejected by the user ("ochydne"); undo already re-inserts
+     * put in front of swipe/delete annoyed the user and was taken out; undo already re-inserts
      * the row at its old position.
      */
     private fun showDeleteConfirmation(item: AnimeItem) {
         if (!isAdded) return
         vm.removeFromFlatList(listType, item.id)
-        UndoSnackbar.show(binding.root, "Usunięto: ${item.title}") { vm.undoLastDelete() }
+        UndoSnackbar.show(binding.root, item.title) { vm.undoLastDelete() }
     }
 
     /** Checked rows are excluded from every recommendation and AI-chat prompt. */

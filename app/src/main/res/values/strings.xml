@@ -144,6 +144,8 @@
 
     <!-- Delete confirmation dialog -->
     <string name="label_usuwanie">USUWANIE</string>
+    <string name="label_usunieto">Usunięto</string>
+    <string name="action_cofnij">Cofnij</string>
     <string name="title_usunac_z_listy">Usunąć z listy?</string>
     <string name="msg_usuniecie_cofniesz">Zaraz po usunięciu pojawi się przycisk „Cofnij”.</string>
     <string name="action_anuluj">Anuluj</string>
